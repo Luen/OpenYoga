@@ -3,6 +3,21 @@
 [Blood](https://github.com/anomalyco/blood) is new and changes quickly. Do not
 rely on memory for its syntax or APIs.
 
+## Everything is written in Blood
+
+The maintainer wants one language across the project. Write app code, build
+tools, asset scripts, tests, and experiments in Blood.
+
+- If a library only exists in another language, first check whether its data or
+  method can be used from Blood. For example, we replaced a Python body
+  generator by reading the same open data directly. The result matched and
+  built about 20 times faster.
+- If Blood truly cannot do something, explain why and ask before using another
+  language.
+- **Exceptions:** thin platform code that Blood cannot handle, listed below, and
+  configuration formats that a tool requires.
+- Calling an installed program, such as `curl` or `ffmpeg`, from Blood is fine.
+
 ## Before you write code
 
 - Use the compiler version pinned in `workspace.blood`. If none is pinned yet,

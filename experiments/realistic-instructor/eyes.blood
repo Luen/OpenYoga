@@ -1,0 +1,73 @@
+/// Original eyes: a round eyeball for each side and a painted brown iris.
+namespace instructor
+
+const RINGS: u64 = 40
+const SPOKES: u64 = 64
+const EYE_PIXELS: u64 = 1024
+/// Angle from the front of the eye to the edge of the iris, in radians.
+const IRIS: f64 = 0.40
+
+/// Both eyeballs. The texture's middle is the front of the eye, and distance
+/// from the middle is the angle from the front.
+pub fn eyeballs(b: Body) -> Mesh fails { BadAsset } {
+    let bones = b.joints.len()
+    let m = Mesh { bones }
+    for side in 0..2 {
+        let (centre, radius) = b.eyes[side]
+        let bone = b.joint(if side == 0 { "eye.L" } else { "eye.R" })?
+        let base = m.points.len()
+        for r in 0..=RINGS {
+            let angle = std.f64.PI * r.to_f64() / RINGS.to_f64()
+            for s in 0..=SPOKES {
+                let (sn, cs) = std.f64.sin_cos(2.0 * std.f64.PI * (s % SPOKES).to_f64() / SPOKES.to_f64())
+                let out = std.f64.sin(angle)
+                m.points.push(centre.add(v3(out * cs, out * sn, std.f64.cos(angle)).mul(radius)))
+                m.uvs.push(Uv { u: 0.5 + 0.5 * cs * r.to_f64() / RINGS.to_f64(), v: 0.5 + 0.5 * sn * r.to_f64() / RINGS.to_f64() })
+                for w in 0..bones { m.weights.push(if w == bone { 1.0 } else { 0.0 }) }
+            }
+        }
+        for r in 0..RINGS {
+            for s in 0..SPOKES {
+                let i = base + r * (SPOKES + 1) + s
+                let below = i + SPOKES + 1
+                let at: [u64; 4] = [i, below, below + 1, i + 1]
+                m.faces.push(Face { corners: 4, at, uv: at })
+            }
+        }
+    }
+    m
+}
+
+priv fn step(low: f64, high: f64, x: f64) -> f64 {
+    let t = std.f64.clamp((x - low) / (high - low), 0.0, 1.0)
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Paint the white, iris, and pupil as an RGBA image.
+pub fn eye_image() -> image.Image {
+    let rng = std.rand.seeded(5)
+    // Fine radial fibres, blended between neighbours.
+    let fibres: Vec<f64> = []
+    for _ in 0..180 { fibres.push(rng.unit()) }
+    let pixels: Vec<u8> = Vec.with_capacity(EYE_PIXELS * EYE_PIXELS * 4)
+    let half = EYE_PIXELS.to_f64() / 2.0
+    for y in 0..EYE_PIXELS {
+        for x in 0..EYE_PIXELS {
+            let dx = (x.to_f64() + 0.5 - half) / half
+            let dy = (y.to_f64() + 0.5 - half) / half
+            let angle = std.f64.sqrt(dx * dx + dy * dy) * std.f64.PI
+            let turn = (std.f64.atan2(dy, dx) / (2.0 * std.f64.PI) + 1.0) * 180.0
+            let k = turn.to_u64()
+            let fibre = fibres[k % 180] + (fibres[(k + 1) % 180] - fibres[k % 180]) * (turn - k.to_f64())
+            let r = angle / IRIS
+            // Warm amber near the pupil, dark brown towards the edge.
+            let iris = v3(0.44, 0.25, 0.12).lerp(v3(0.25, 0.13, 0.065), step(0.40, 0.95, r)).mul(0.72 + 0.50 * fibre)
+            let white = v3(0.87, 0.83, 0.80).lerp(v3(0.80, 0.62, 0.57), step(1.6, 3.6, r))
+            let c = v3(0.012, 0.010, 0.010).lerp(iris, step(0.36, 0.42, r))
+            c = c.mul(1.0 - 0.60 * step(0.82, 1.0, r)).lerp(white, step(0.96, 1.08, r))
+            for value in [c.x, c.y, c.z] { pixels.push(std.f64.round(std.f64.clamp(value, 0.0, 1.0) * 255.0).to_u8()) }
+            pixels.push(255u8)
+        }
+    }
+    image.Image { w: EYE_PIXELS.to_u32(), h: EYE_PIXELS.to_u32(), pixels: move pixels }
+}

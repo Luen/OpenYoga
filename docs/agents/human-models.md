@@ -5,17 +5,19 @@ licence at its source again before adding any files.
 
 | Model | Licence | Good for | Limits |
 |---|---|---|---|
-| **[MakeHuman / MPFB](https://github.com/makehumancommunity/mpfb2)** | Core assets and output: CC0. MPFB code: GPLv3 | **First choice.** Adjustable adult bodies, skeletons, skins, hair, and clothes | MPFB runs inside Blender. Default hair and skin need work to look real |
-| **[Anny](https://github.com/naver/anny)** | Code: Apache-2.0. MakeHuman data: CC0 | **Tested and works.** MakeHuman-based bodies from Python, without Blender | No finished skin, hair, or clothes; MakeHuman's CC0 ones fit it. **Avoid its `smplx` option: non-commercial only** |
+| **[MakeHuman / MPFB](https://github.com/makehumancommunity/mpfb2)** | Core assets and output: CC0. MPFB code: GPLv3 | **In use.** Adjustable adult bodies and skeletons. Our Blood code reads the CC0 data files directly | MPFB's own code runs inside Blender. Default hair and skin need work to look real |
+| **[Anny](https://github.com/naver/anny)** | Code: Apache-2.0. MakeHuman data: CC0 | Clear reference for how MakeHuman bodies are combined. We used it first, then replaced it with Blood | Python only. No finished skin, hair, or clothes. **Avoid its `smplx` option: non-commercial only** |
 | **[MHR](https://github.com/facebookresearch/MHR)** | Apache-2.0 repository | Realistic body shape and natural bending at joints | No skin textures, hair, or clothes found. Confirm the terms of the model files |
 | **[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)** | MIT | 115 rigged, textured characters; quick pipeline tests | Low-detail models that look dated, and not dressed for yoga. Archived. Use adult models only |
 | **[Blender Studio Human Base Meshes](https://www.blender.org/download/demo-files/)** | Reported as CC0; not confirmed at source | Well-made realistic body shapes | Reported to be base meshes only |
 
 ## Recommended approach
 
-1. Build an original adult with Anny and MakeHuman's CC0 skin. See
+1. Shape an original adult from MakeHuman's CC0 data with our Blood code. See
    [the test results](realistic-video.md#test-2-realistic-figure).
-2. Improve skin shading, eyes, hair, and yoga clothing.
+2. Replace borrowed parts with our own as soon as ours look as real. Clothes,
+   eyes, brows, lashes, and hair are done. The skin texture is next, then the
+   body shape, which is the hardest.
 3. Try MHR if shoulders, hips, or knees bend badly in deep poses.
 4. Use Rocketbox only to test the import and animation pipeline.
 

@@ -8,8 +8,8 @@ product vision and roadmap.
 ## Current state
 
 This repository contains documentation and one
-[3D instructor experiment](experiments/realistic-instructor/README.md). There is
-no app, app build, test suite, or CI yet. Check that a path or command exists before relying on it, and never
+[3D instructor experiment](experiments/realistic-instructor/README.md). It has
+its own tests. There is no app, app build, or CI yet. Check that a path or command exists before relying on it, and never
 describe planned work as finished.
 
 ## Find the right guide
@@ -29,9 +29,14 @@ describe planned work as finished.
 
 1. **Make people look realistic.** Instructors must look and move like real
    people. Stylised or cartoon figures are for technical tests only.
-2. **Keep work original.** Down Dog is a reference for general features.
-3. **Use Blood.** The maintainer accepts its pre-alpha risks. Do not switch
-   stack unless the maintainer asks.
+2. **Keep work original.** Down Dog is a reference for general features. Create
+   our own instructors, clothing, poses, sequences, scripts, voices, music, and
+   artwork, using Blood where possible. Use openly licensed material only when we
+   cannot yet make our own well enough, and plan to replace it.
+3. **Write everything in Blood.** This includes tools, scripts, tests, and
+   experiments, not just the app. Ask the maintainer before committing code in
+   any other language. The maintainer accepts Blood's pre-alpha risks. See
+   [Working with Blood](docs/agents/blood.md) for the few exceptions.
 4. **Stay current.** Check for new releases regularly and upgrade when one is
    available. Follow [Updates and upgrades](docs/agents/updates.md).
 5. **Record licences.** Do not add media, models, fonts, music, or data without

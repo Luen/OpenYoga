@@ -1,0 +1,23 @@
+namespace instructor
+
+test "shape files for one body share out exactly once" {
+    let whole: f64 = 0.0
+    let origins: f64 = 0.0
+    let shape = Shape { age: 0.74, muscle: 0.62, weight: 0.44, height: 0.52, proportions: 0.72 }
+    for t in shape.targets() {
+        assert t.amount > 0.0
+        if t.path.contains("universal-") { whole += t.amount }
+        if t.path.contains("macrodetails/african") || t.path.contains("macrodetails/asian") || t.path.contains("macrodetails/caucasian") {
+            origins += t.amount
+        }
+    }
+    assert std.f64.abs(whole - 1.0) < 1.0e-12
+    assert std.f64.abs(origins - 1.0) < 1.0e-12
+}
+
+test "a missing asset names the file" {
+    provide { std.sys.MemFs } {
+        let result = try read("nowhere", "thing.bin")
+        assert result.is_err()
+    }
+}

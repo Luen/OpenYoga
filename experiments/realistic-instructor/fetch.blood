@@ -1,0 +1,74 @@
+/// Download the open MakeHuman files the body needs, and check every one.
+namespace instructor
+
+const MPFB: str = "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data"
+const PACKS: str = "https://files.makehumancommunity.org"
+
+priv struct Wanted { sum: str, path: str }
+
+/// Read lines of "sha256  path".
+priv fn manifest(file: str) -> Vec<Wanted> needs { std.sys.Fs } fails { BadAsset } {
+    let text = std.sys.Fs.read_text(file) catch { _ => fail BadAsset { what: "cannot read $file" } }
+    let out: Vec<Wanted> = []
+    for line in text.lines() {
+        let w = line.split("  ")
+        if w.len() == 2 { out.push(Wanted { sum: w[0].clone(), path: w[1].clone() }) }
+    }
+    out
+}
+
+priv fn is_good(assets: str, w: Wanted) -> bool needs { std.sys.Fs } {
+    let bytes = std.sys.Fs.read("$assets/${w.path}") catch { std.sys.IoError { .. } => return false }
+    std.enc.hex_32(std.crypto.sha256(bytes)) == w.sum
+}
+
+priv fn curl(args: Vec<str>) needs { std.sys.Process } fails { BadAsset } {
+    let c = std.sys.command("curl")
+    c.args = args.clone()
+    let _ = std.sys.Process.run(c) catch {
+        std.sys.Nonzero { output } => fail BadAsset { what: "download failed: ${output.stderr}" }
+        std.sys.IoError { .. } => fail BadAsset { what: "cannot run curl" }
+    }
+}
+
+priv fn save(assets: str, path: str, bytes: [u8]) needs { std.sys.Fs } fails { BadAsset } {
+    let file = "$assets/$path"
+    try {
+        std.sys.Fs.make_dir_all(std.path.parent(file)?)?
+        std.sys.Fs.write_atomic(file, bytes)?
+    } catch { _ => fail BadAsset { what: "cannot write $file" } }
+}
+
+/// Fetch whatever is missing or changed. Returns how many files were checked.
+pub fn fetch(assets: str, list: str) -> u64 needs { std.sys.Fs, std.sys.Process } fails { BadAsset } {
+    let wanted = manifest(list)?
+    let missing = wanted.filter { w => !is_good(assets, w) }
+    // curl downloads these small files together over one connection.
+    let args: Vec<str> = ["-fsSL", "--parallel", "--create-dirs", "--retry", "2"]
+    let loose = false
+    for w in missing {
+        if !w.path.starts_with("mpfb/") { continue }
+        loose = true
+        for a in ["$MPFB/${w.path[5..]}", "-o", "$assets/${w.path}"] { args.push(a.clone()) }
+    }
+    if loose { curl(args)? }
+    for (pack, file) in [("faceunits01", "functional/faceunits01.zip"), ("skins01", "asset_packs/skins01/skins01_cc0.zip")] {
+        let inside = missing.filter { w => w.path.starts_with("$pack/") }
+        if inside.len() == 0 { continue }
+        let saved = "$assets/$pack.zip"
+        curl(["-fsSL", "--create-dirs", "--retry", "2", "$PACKS/$file", "-o", saved.clone()])?
+        // curl can report success after a refused download, so look for the file.
+        if !(std.sys.Fs.exists(saved) ?? false) { fail BadAsset { what: "cannot download $PACKS/$file" } }
+        let bytes = read(assets, "$pack.zip")?
+        let limits = zip.Options { max_archive_bytes: 1_073_741_824, max_inflated_bytes: 4_294_967_296, ..zip.Options.default() }
+        for w in inside {
+            let data = try { zip.Archive.from_bytes_with(bytes, limits)?.bytes(w.path[(pack.len() + 1)..], limits)? } catch {
+                e => fail BadAsset { what: "cannot unpack ${w.path}: $e" }
+            }
+            save(assets, w.path, data)?
+        }
+        std.sys.Fs.remove(saved) catch { _ => fail BadAsset { what: "cannot remove $saved" } }
+    }
+    for w in wanted { if !is_good(assets, w) { fail BadAsset { what: "${w.path} does not match its checksum" } } }
+    wanted.len()
+}

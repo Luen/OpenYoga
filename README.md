@@ -230,8 +230,9 @@ Proposed pipeline:
 
 The 3D tool is not final. The leading option is
 [Bloodshot](https://github.com/anomalyco/bloodshot), which is written in Blood,
-with a body from [Anny](https://github.com/naver/anny). Test stills of a realistic
-instructor in Warrior II looked promising. [Blender](https://www.blender.org/) is
+with a body our own Blood code shapes from open
+[MakeHuman](https://github.com/makehumancommunity/mpfb2) data. A test clip of a
+realistic instructor in Warrior II looked promising. [Blender](https://www.blender.org/) is
 the fallback. See [Realistic video](docs/agents/realistic-video.md) for what
 we learned.
 

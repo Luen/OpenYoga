@@ -1,0 +1,334 @@
+/// Original hair: strands combed back over the skull into a low bun, plus
+/// eyebrows and eyelashes. Every strand is a thin three-sided tube.
+namespace instructor
+
+const SCALP_ROOTS: u64 = 4200
+const BUN_GUIDES: u64 = 520
+
+/// Where hair grows, measured from the centre of the skull in metres.
+@derive(Copy)
+pub struct Scalp { pub centre: V3 }
+
+pub fn Scalp.of(b: Body) -> Scalp fails { BadAsset } {
+    let head = b.joint("head")?
+    let top: f64 = 0.0
+    let depth: f64 = 0.0
+    let n: f64 = 0.0
+    let seen: Vec<bool> = Vec.filled(b.skin.points.len(), false)
+    for f in b.skin.faces { for k in 0..f.corners { seen[f.at[k]] = true } }
+    for i in 0..seen.len() {
+        if !seen[i] || b.skin.weight(i, head) <= 0.5 { continue }
+        top = std.f64.max(top, b.skin.points[i].y)
+        depth += b.skin.points[i].z
+        n += 1.0
+    }
+    if n == 0.0 { fail BadAsset { what: "no skin follows the head" } }
+    Scalp { centre: v3(0.0, top - 0.105, depth / n - 0.012) }
+}
+
+/// Positive where hair grows. Zero is the hairline.
+pub fn Scalp.inside(s: Scalp, p: V3) -> f64 {
+    let q = p.sub(s.centre)
+    // High on the forehead and low at the nape, then curving down to the ear.
+    let forehead = (q.y - 0.052) * 0.80 - (q.z - 0.058) * 0.60
+    let temple = -(q.z + 0.034 - 1.35 * std.f64.max(q.y, 0.0)) * 0.62
+    std.f64.min(forehead, temple)
+}
+
+/// Darken the skin beneath the hair so no scalp shows through.
+pub fn Scalp.paint(s: Scalp, m: Mesh, head: u64) -> Vec<V3> {
+    let out: Vec<V3> = []
+    for i in 0..m.points.len() {
+        let cover = if m.weight(i, head) > 0.5 { std.f64.clamp((s.inside(m.points[i]) - 0.002) / 0.016, 0.0, 1.0) } else { 0.0 }
+        out.push(v3(1.0 - cover * 0.84, 1.0 - cover * 0.90, 1.0 - cover * 0.93))
+    }
+    out
+}
+
+/// Tubes ready to write. `corners` holds 8 floats each: position, normal, uv.
+pub struct Strands {
+    pub count: u64 = 0
+    pub corners: std.bytes.Bytes = std.bytes.Bytes.new()
+    pub triangles: Vec<u32> = []
+}
+
+pub fn Strands.encode(s: Strands) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.new()
+    out.push_u32_le((s.corners.len() / 32).to_u32())
+    out.push_u32_le(s.triangles.len().to_u32())
+    out.push_bytes(s.corners.view_of())
+    for i in s.triangles { out.push_u32_le(i) }
+    out
+}
+
+/// Add one tube along `path`. `sides` points across it at each step, and
+/// `thick` maps 0 (root) to 1 (tip) to a radius in metres.
+priv fn Strands.add(mut s: Strands, path: Vec<V3>, sides: Vec<V3>, thick: f64 -> f64) {
+    let base = (s.corners.len() / 32).to_u32()
+    let last = path.len() - 1
+    for k in 0..path.len() {
+        let t = k.to_f64() / last.to_f64()
+        let along = path[std.num.min(k + 1, last)].sub(path[if k == 0 { 0 } else { k - 1 }]).unit()
+        let up = along.cross(sides[k]).unit()
+        for c in 0..4 {
+            let (sn, cs) = std.f64.sin_cos(c.to_f64() * 2.0 * std.f64.PI / 3.0)
+            let normal = sides[k].mul(cs).add(up.mul(sn))
+            put_v3(mut s.corners, path[k].add(normal.mul(thick(t))))
+            put_v3(mut s.corners, normal)
+            put(mut s.corners, c.to_f64() / 3.0)
+            put(mut s.corners, t)
+        }
+    }
+    for k in 0..last {
+        for c in 0..3 {
+            let i = base + (k * 4 + c).to_u32()
+            for j in [i, i + 4u32, i + 1u32, i + 1u32, i + 4u32, i + 5u32] { s.triangles.push(j) }
+        }
+    }
+    s.count += 1
+}
+
+/// Grow `strands` loose strands around a guide path.
+priv fn grow(mut s: Strands, mut rng: std.rand.Rng, path: Vec<V3>, centre: V3, strands: u64, spread: f64) {
+    let last = path.len() - 1
+    let across: Vec<V3> = []
+    let up: Vec<V3> = []
+    let length: Vec<f64> = [0.0]
+    for k in 0..path.len() {
+        let along = path[std.num.min(k + 1, last)].sub(path[if k == 0 { 0 } else { k - 1 }]).unit()
+        let side = along.cross(path[k].sub(centre).unit()).unit()
+        across.push(side)
+        up.push(along.cross(side))
+        if k > 0 { length.push(length[k - 1] + path[k].sub(path[k - 1]).size()) }
+    }
+    let total = length[last]
+    for _ in 0..strands {
+        let (sn, cs) = std.f64.sin_cos(rng.unit() * 2.0 * std.f64.PI)
+        let offset = std.f64.sqrt(rng.unit()) * spread
+        let wave_a = rng.normal() * 0.00035
+        let wave_b = rng.normal() * 0.00035
+        let phase = rng.unit() * 6.28
+        let radius = 0.000055 * rng.range_f64(0.8, 1.25)
+        let strand: Vec<V3> = []
+        for k in 0..path.len() {
+            let t = length[k] / total
+            let wave = std.f64.sin(t * 7.0 + phase)
+            let near = offset * (1.0 - 0.35 * t)
+            strand.push(path[k].add(across[k].mul(cs * near + wave_a * wave)).add(up[k].mul(sn * near * 0.45 + wave_b * 0.5 * wave)))
+        }
+        s.add(strand, across, { t => if t > 0.95 { radius * 0.5 } else { radius } })
+    }
+}
+
+/// Smoothed distance from the centre of the skull to its surface.
+priv struct Skull { ways: Vec<V3>, radii: Vec<f64> }
+priv fn Skull.radius(s: Skull, way: V3) -> f64 {
+    let sum: f64 = 0.0
+    let share: f64 = 0.0
+    for i in 0..s.ways.len() {
+        let gap = 2.0 - 2.0 * s.ways[i].dot(way)
+        if gap > 0.09 { continue }
+        let near = std.f64.exp(-gap / 0.01) + 1.0e-9
+        sum += s.radii[i] * near
+        share += near
+    }
+    if share > 0.0 { return sum / share }
+    // Nothing is close, so use the nearest measured point.
+    let best: u64 = 0
+    for i in 0..s.ways.len() { if s.ways[i].dot(way) > s.ways[best].dot(way) { best = i } }
+    s.radii[best]
+}
+
+pub fn hair(scalp: Scalp, skin: Mesh, head: u64) -> Strands {
+    let rng = std.rand.seeded(7)
+    let centre = scalp.centre
+    let skull = Skull { ways: [], radii: [] }
+    for i in 0..skin.points.len() {
+        let p = skin.points[i]
+        if skin.weight(i, head) <= 0.5 || scalp.inside(p) <= -0.012 { continue }
+        if std.f64.abs(p.x) > 0.062 && p.y < centre.y + 0.02 { continue } // ears
+        skull.ways.push(p.sub(centre).unit())
+        skull.radii.push(p.sub(centre).size())
+    }
+
+    // Scatter roots evenly over the scalp, thinning them towards the hairline.
+    let quads: Vec<Face> = []
+    let reach: Vec<f64> = []
+    let area: f64 = 0.0
+    for f in skin.faces {
+        let q = f.at
+        let middle = skin.points[q[0]].add(skin.points[q[1]]).add(skin.points[q[2]]).add(skin.points[q[3]]).mul(0.25)
+        let on_head = true
+        for i in q { if skin.weight(i, head) <= 0.5 { on_head = false } }
+        if !on_head || middle.y <= centre.y - 0.09 { continue }
+        area += skin.points[q[2]].sub(skin.points[q[0]]).cross(skin.points[q[3]].sub(skin.points[q[1]])).size()
+        quads.push(f)
+        reach.push(area)
+    }
+    let back = v3(0.0, 0.30, -1.0).unit()
+    let s = Strands {}
+    let roots: u64 = 0
+    for _ in 0..9000 {
+        if roots == SCALP_ROOTS { break }
+        let pick = rng.unit() * area
+        let low: u64 = 0
+        let high = reach.len() - 1
+        while low < high {
+            let mid = (low + high) / 2
+            if reach[mid] < pick { low = mid + 1 } else { high = mid }
+        }
+        let q = quads[low].at
+        let u = rng.unit()
+        let root = skin.points[q[0]].lerp(skin.points[q[1]], u).lerp(skin.points[q[3]].lerp(skin.points[q[2]], u), rng.unit())
+        let inside = scalp.inside(root)
+        let keep = rng.unit() < std.f64.clamp((inside + 0.002) / 0.010, 0.12, 1.0)
+        if inside <= -0.002 || !keep || root.y <= centre.y - 0.085 { continue }
+        roots += 1
+        let way = root.sub(centre).unit()
+        let angle = std.f64.acos(std.f64.clamp(way.dot(back), -1.0, 1.0))
+        let path: Vec<V3> = []
+        for k in 0..12 {
+            let t = k.to_f64() / 11.0
+            let aim = if angle > 0.001 {
+                way.mul(std.f64.sin((1.0 - t) * angle)).add(back.mul(std.f64.sin(t * angle))).unit()
+            } else { way }
+            let lift = 0.0008 + 0.0060 * std.f64.sin(std.f64.PI * std.f64.min(1.0, t * 1.15) * 0.5) * std.f64.min(1.0, angle)
+                + 0.03 * std.f64.max(0.0, t - 0.8)
+            path.push(centre.add(aim.mul(skull.radius(aim) + lift)))
+        }
+        grow(mut s, mut rng, path, centre, 7, 0.0022)
+    }
+
+    let bun = centre.add(back.mul(skull.radius(back) + 0.024))
+    let side = back.cross(v3(1.0, 0.0, 0.0)).unit()
+    let other = back.cross(side)
+    for _ in 0..BUN_GUIDES {
+        let start = rng.unit() * 2.0 * std.f64.PI
+        let around = rng.unit() * 2.0 * std.f64.PI
+        let thick = 0.0105 * std.f64.sqrt(rng.unit() * 0.35 + 0.65)
+        let path: Vec<V3> = []
+        for k in 0..20 {
+            let t = k.to_f64() / 19.0
+            let (st, ct) = std.f64.sin_cos(start + t * 2.6 * std.f64.PI)
+            let (sw, cw) = std.f64.sin_cos(around + t * 2.2)
+            let ring = 0.0165 + thick * cw
+            path.push(bun.add(side.mul(ct * ring)).add(other.mul(st * ring)).add(back.mul(thick * 1.25 * sw)))
+        }
+        grow(mut s, mut rng, path, centre, 10, 0.0016)
+    }
+    s
+}
+
+/// The front of the face at (x, y), averaged from nearby skin.
+priv fn face_at(skin: Mesh, x: f64, y: f64) -> f64 {
+    let front: f64 = -1.0
+    for p in skin.points {
+        if std.f64.abs(p.x - x) < 0.006 && std.f64.abs(p.y - y) < 0.006 { front = std.f64.max(front, p.z) }
+    }
+    let sum: f64 = 0.0
+    let share: f64 = 0.0
+    for p in skin.points {
+        let gap = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y)
+        if gap > 0.000144 || p.z < front - 0.012 { continue }
+        let near = std.f64.exp(-gap / 0.000008)
+        sum += p.z * near
+        share += near
+    }
+    if share > 0.0 { sum / share } else { front }
+}
+
+/// Eyebrows: short hairs that sweep outwards along a gentle arch.
+pub fn brows(b: Body, skin: Mesh) -> Strands {
+    let rng = std.rand.seeded(11)
+    let s = Strands {}
+    for (eye, _r) in b.eyes {
+        let out = if eye.x > 0.0 { 1.0 } else { -1.0 }
+        let face = Mesh { bones: 0 }
+        for p in skin.points {
+            if (p.x - eye.x) * out > -0.035 && (p.x - eye.x) * out < 0.045 && p.y > eye.y && p.y < eye.y + 0.045 && p.z > eye.z - 0.03 {
+                face.points.push(p)
+            }
+        }
+        for _ in 0..620 {
+            // `t` runs from beside the nose to the outer tip.
+            let t = rng.unit()
+            let across = rng.unit() - 0.5
+            let wide = 0.0078 * std.f64.min(1.0, 0.55 + t * 2.5) * (1.0 - 0.80 * t * t)
+            let x = std.f64.abs(eye.x) - 0.0175 + 0.0415 * t
+            let arch = 0.0128 + 0.0052 * std.f64.sin(std.f64.PI * std.f64.min(1.0, t * 0.80 + 0.02)) - 0.0035 * t * t
+            let y = eye.y + arch + across * wide
+            // Inner hairs stand up. Outer hairs lie along the brow.
+            let lean = radians(62.0 - 72.0 * std.f64.min(1.0, t * 1.5) - across * 34.0 + rng.normal() * 7.0)
+            let long = rng.range_f64(0.0050, 0.0078) * (1.0 - 0.30 * t)
+            let path: Vec<V3> = []
+            let sides: Vec<V3> = []
+            for k in 0..5 {
+                let d = k.to_f64() / 4.0
+                let bend = lean - 0.25 * d
+                let px = (x + std.f64.cos(bend) * long * d) * out
+                let py = y + std.f64.sin(bend) * long * d
+                path.push(v3(px, py, face_at(face, px, py) + 0.0001 + 0.0006 * std.f64.sin(std.f64.PI * d * 0.7)))
+                sides.push(v3(-std.f64.sin(bend) * out, std.f64.cos(bend), 0.0))
+            }
+            s.add(path, sides, { d => 0.000048 * (1.0 - 0.75 * d) })
+        }
+    }
+    s
+}
+
+/// Eyelashes: hairs that start on the lid's edge and curl away from the eye.
+pub fn lashes(b: Body) -> Strands {
+    let rng = std.rand.seeded(13)
+    let s = Strands {}
+    for i in 0..b.lash_lines.len() {
+        let (eye, _r) = b.eyes[i / 2]
+        let upper = i % 2 == 1
+        let line = lid_edge(b.lash_lines[i], eye)
+        if line.len() < 4 { continue }
+        let hairs: u64 = if upper { 95 } else { 50 }
+        for _ in 0..hairs {
+            let t = rng.unit() * (line.len() - 1).to_f64()
+            let k = std.num.min(t.to_u64(), line.len() - 2)
+            let edge = line[k].lerp(line[k + 1], t - k.to_f64())
+            let away = edge.sub(eye).unit()
+            // The strip starts inside the lid. Step out to its outer edge.
+            let root = edge.add(away.mul(0.0012))
+            let along = line[k + 1].sub(line[k]).unit()
+            let lift = v3(0.0, if upper { 1.0 } else { -1.0 }, 0.0)
+            let fan = (root.x - eye.x) * 22.0 + rng.normal() * 0.08
+            let long = if upper { rng.range_f64(0.0050, 0.0074) } else { rng.range_f64(0.0026, 0.0040) }
+            let path: Vec<V3> = []
+            let sides: Vec<V3> = []
+            for n in 0..6 {
+                let d = n.to_f64() / 5.0
+                path.push(root.add(away.mul(long * d * (1.0 - 0.25 * d))).add(lift.mul(long * 0.62 * d * d)).add(v3(fan * long * d, 0.0, 0.0)))
+                sides.push(along)
+            }
+            s.add(path, sides, { d => 0.000070 * (1.0 - 0.80 * d) })
+        }
+    }
+    s
+}
+
+/// The points of a lash strip that touch the lid, in order across the eye.
+priv fn lid_edge(strip: Vec<V3>, eye: V3) -> Vec<V3> {
+    let low: f64 = 100.0
+    let high: f64 = -100.0
+    for p in strip {
+        low = std.f64.min(low, p.x)
+        high = std.f64.max(high, p.x)
+    }
+    let out: Vec<V3> = []
+    let slots: u64 = 9
+    let wide = (high - low) / slots.to_f64()
+    for k in 0..slots {
+        let best: Option<V3> = .None
+        for p in strip {
+            if p.x < low + wide * k.to_f64() - 1.0e-9 || p.x > low + wide * (k + 1).to_f64() + 1.0e-9 { continue }
+            let closer = match best { .Some(q) => p.sub(eye).size() < q.sub(eye).size(), .None => true }
+            if closer { best = .Some(p) }
+        }
+        if best is .Some(p) { out.push(p) }
+    }
+    out
+}

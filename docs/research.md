@@ -7,8 +7,8 @@ the research. They are not decisions until the maintainer agrees.
 
 ## The short version
 
-1. **A realistic 3D instructor is possible with free, open tools.** Still images
-   from our second test look like a real person at normal viewing distance.
+1. **A realistic 3D instructor is possible with free, open tools.** Our
+   second test looks like a real person at normal viewing distance.
 2. **Movement is now the hardest part**, not appearance. Breathing, weight
    shifts, and correct alignment need a yoga teacher's input.
 3. **Blood suits the generator and app logic.** Playing media on all three
@@ -22,7 +22,7 @@ the research. They are not decisions until the maintainer agrees.
 
 | Option | Finding |
 |---|---|
-| **[Blood](https://github.com/anomalyco/blood)** (chosen) | UI hosts for Android, iOS, and web. Early pre-alpha, with no backward compatibility before 1.0. No video playback package found in v0.0.28. This comes from reading its repository; we have not built an app with it |
+| **[Blood](https://github.com/anomalyco/blood)** (chosen) | UI hosts for Android, iOS, and web. Early pre-alpha, with no backward compatibility before 1.0. No video playback package found in v0.0.28. This comes from reading its repository; we have built a tool with it, but not an app |
 | **[Flutter](https://flutter.dev/)** (fallback) | Mature, with established media plugins |
 | **[Rattle](https://github.com/anthropics/rattle)** (rejected) | Unmaintained, and only supports x86-64 Linux |
 
@@ -42,9 +42,9 @@ source code, and issue trackers.
 
 ### Realistic people
 
-[Anny](https://github.com/naver/anny) with CC0 MakeHuman skin worked best, and
-did not need Blender. See [Human models](agents/human-models.md) for every model
-considered, and [Realistic video](agents/realistic-video.md) for both tests, the
+CC0 MakeHuman body data and skin, read by our own Blood code, worked best and did
+not need Blender. Clothes, eyes, brows, lashes, and hair are our own. See
+[Human models](agents/human-models.md) for every model considered, and [Realistic video](agents/realistic-video.md) for both tests, the
 method, and the problems we solved. You can
 [rebuild the realistic test](../experiments/realistic-instructor/README.md)
 yourself.
@@ -75,7 +75,7 @@ about 84 minutes.
 
 ## Recommendations
 
-1. **Keep Anny with Bloodshot** for the next tests. Return to Blender only if
+1. **Keep our Blood body code with Bloodshot** for the next tests. Return to Blender only if
    clothing, hair, or deep poses cannot be made convincing.
 2. **Involve a yoga teacher now**, before making more poses. Ask them to review
    Warrior II, then record reference movement for a short flow.

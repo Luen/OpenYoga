@@ -1,0 +1,89 @@
+/// Build the original OpenYoga test instructor.
+///
+/// Usage: instructor fetch ASSETS MANIFEST, then instructor build ASSETS OUTPUT
+///
+/// Units are metres, with Y up and the instructor facing +Z.
+namespace instructor
+
+/// An adult woman.
+const SHAPE: Shape = Shape { age: 0.74, muscle: 0.62, weight: 0.44, height: 0.52, proportions: 0.72 }
+const SKIN: str = "skins01/skins/onlytheghosts_middle_aged_eurasian_female/middleage_eurasian_female_diffuse.png"
+
+/// Small changes that give her own face, and a calm, slight smile.
+priv fn face() -> Vec<Target> {
+    let out: Vec<Target> = []
+    let bones: Vec<(str, f64)> = [
+        ("cheek/l-cheek-bones-incr", 0.35), ("cheek/r-cheek-bones-incr", 0.35), ("chin/chin-width-decr", 0.15),
+        ("neck/neck-scale-horiz-decr", 0.15), ("nose/nose-scale-horiz-decr", 0.12),
+    ]
+    for (path, amount) in bones { out.push(Target { path: "mpfb/targets/$path.target.gz", amount }) }
+    let smile: Vec<(str, f64)> = [
+        ("mouthSmileLeft", 0.30), ("mouthSmileRight", 0.30), ("browInnerUp", 0.28), ("browOuterUpLeft", 0.12),
+        ("browOuterUpRight", 0.12), ("cheekSquintLeft", 0.08), ("cheekSquintRight", 0.08),
+    ]
+    for (path, amount) in smile { out.push(Target { path: "faceunits01/targets/faceunits/$path.target", amount }) }
+    out
+}
+
+priv fn write(out: str, name: str, bytes: [u8], note: str) needs { std.sys.Fs, std.sys.Stdio } fails { BadAsset } {
+    try {
+        std.sys.Fs.write_atomic("$out/$name", bytes)?
+        std.sys.Stdio.write_out("$name: $note\n")?
+    } catch { std.sys.IoError { .. } => fail BadAsset { what: "cannot write $out/$name" } }
+}
+priv fn write_mesh(out: str, name: str, m: Mesh, colour: Vec<V3>) needs { std.sys.Fs, std.sys.Stdio } fails { BadAsset } {
+    write(out, name, m.encode(colour).view_of(), "${m.points.len()} points, ${m.faces.len()} faces")?
+}
+priv fn write_strands(out: str, name: str, s: Strands) needs { std.sys.Fs, std.sys.Stdio } fails { BadAsset } {
+    write(out, name, s.encode().view_of(), "${s.count} strands")?
+}
+
+pub fn build(assets: str, out: str) needs { std.sys.Fs, std.sys.Stdio } fails { BadAsset } {
+    std.sys.Fs.make_dir_all(out) catch { std.sys.IoError { .. } => fail BadAsset { what: "cannot make $out" } }
+    let body = Body.make(assets, SHAPE, face())?
+    let head = body.joint("head")?
+    let fit = Fit.of(body)?
+    let outfit = Outfit.make(body, fit)
+    write_mesh(out, "leggings.bin", outfit.leggings, [])?
+    write_mesh(out, "top.bin", outfit.top, [])?
+
+    let skin = body.skin.part(bare_skin(body, fit)?).smooth()
+    let scalp = Scalp.of(body)?
+    write_mesh(out, "body.bin", skin, scalp.paint(skin, head))?
+    write_strands(out, "hairmesh.bin", hair(scalp, skin, head))?
+    write_strands(out, "brows.bin", brows(body, skin))?
+    write_strands(out, "lashes.bin", lashes(body))?
+
+    write_mesh(out, "eyes.bin", eyeballs(body)?, [])?
+    let eye = image.png_encode(eye_image()) catch { _ => fail BadAsset { what: "cannot encode the eye image" } }
+    write(out, "eye.png", eye, "painted iris")?
+    write(out, "skin.png", read(assets, SKIN)?, "copied")?
+
+    let motion = warrior2(body)?
+    if std.f64.abs(motion.knee_degrees - FRONT_KNEE) > 0.1 { fail BadAsset { what: "the front knee misses its target angle" } }
+    if motion.ankle_drift > 0.0001 { fail BadAsset { what: "her feet slide" } }
+    write(out, "motion.bin", motion.encode(body)?.view_of(),
+        "front knee ${motion.knee_degrees} degrees, ankles move ${motion.ankle_drift * 1000.0} mm")?
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let a = std.os.args()
+        try {
+            if a.len() == 3 && a[0] == "fetch" {
+                let n = fetch(a[1], a[2])?
+                std.sys.Stdio.write_out("$n files checked\n")?
+                0u8
+            } else if a.len() == 3 && a[0] == "build" {
+                build(a[1], a[2])?
+                0u8
+            } else {
+                std.sys.Stdio.eprintln("usage: instructor fetch ASSETS MANIFEST | instructor build ASSETS OUTPUT")
+                2u8
+            }
+        } catch {
+            BadAsset { what } => { std.sys.Stdio.eprintln("error: $what"); 1u8 }
+            std.sys.IoError { .. } => 1u8
+        }
+    }
+}

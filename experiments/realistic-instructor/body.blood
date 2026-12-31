@@ -1,0 +1,319 @@
+/// The instructor's body, shaped from MakeHuman's open base mesh.
+///
+/// This is the only file that knows about MakeHuman. Everything else needs just
+/// a `Body`, so a body of our own can replace it later.
+namespace instructor
+
+pub struct BadAsset { pub what: str }
+
+pub struct Joint { pub name: str, pub parent: Option<u64>, pub head: V3 }
+
+pub struct Body {
+    /// Skin, including the plain eyeballs that `eyes.blood` replaces.
+    pub skin: Mesh
+    pub joints: Vec<Joint>
+    /// Close-fitting shape around the legs and hips, used to cut the leggings.
+    pub tights: Mesh
+    /// Centre and radius of the left and right eyeballs.
+    pub eyes: [(V3, f64); 2]
+    /// Upper and lower lash lines for each eye, running along the eyelids.
+    pub lash_lines: Vec<Vec<V3>>
+}
+
+pub fn Body.joint(b: Body, name: str) -> u64 fails { BadAsset } {
+    for i in 0..b.joints.len() { if b.joints[i].name == name { return i } }
+    fail BadAsset { what: "the skeleton has no joint named $name" }
+}
+pub fn Body.head_of(b: Body, name: str) -> V3 fails { BadAsset } { b.joints[b.joint(name)?].head }
+
+/// Shape settings from 0 to 1. An age of 0.67 is a young adult and 1.0 elderly.
+@derive(Copy)
+pub struct Shape {
+    pub age: f64
+    pub muscle: f64
+    pub weight: f64
+    pub height: f64
+    pub proportions: f64
+}
+
+/// One MakeHuman shape file and how strongly to apply it.
+pub struct Target { pub path: str, pub amount: f64 }
+
+priv struct Level { name: str, amount: f64 }
+
+/// Split a 0 to 1 setting between its two nearest named levels.
+priv fn levels(value: f64, low: f64, names: Vec<str>) -> Vec<Level> {
+    let gaps = (names.len() - 1).to_f64()
+    let at = std.f64.clamp((value - low) / (1.0 - low), 0.0, 1.0) * gaps
+    let first = std.num.min(at.to_u64(), names.len() - 2)
+    let share = at - first.to_f64()
+    [Level { name: names[first].clone(), amount: 1.0 - share }, Level { name: names[first + 1].clone(), amount: share }]
+}
+
+/// The MakeHuman files that make up an adult woman with this shape.
+pub fn Shape.targets(s: Shape) -> Vec<Target> {
+    let out: Vec<Target> = []
+    let dir = "mpfb/targets/macrodetails"
+    for age in levels(s.age, 1.0 / 3.0, ["child", "young", "old"]) {
+        for origin in ["african", "asian", "caucasian"] {
+            out.push(Target { path: "$dir/$origin-female-${age.name}.target.gz", amount: age.amount / 3.0 })
+        }
+        for muscle in levels(s.muscle, 0.0, ["minmuscle", "averagemuscle", "maxmuscle"]) {
+            for weight in levels(s.weight, 0.0, ["minweight", "averageweight", "maxweight"]) {
+                let name = "female-${age.name}-${muscle.name}-${weight.name}"
+                let amount = age.amount * muscle.amount * weight.amount
+                out.push(Target { path: "$dir/universal-$name.target.gz", amount })
+                for h in levels(s.height, 0.0, ["minheight", "maxheight"]) {
+                    out.push(Target { path: "$dir/height/$name-${h.name}.target.gz", amount: amount * h.amount })
+                }
+                for p in levels(s.proportions, 0.0, ["idealproportions", "uncommonproportions"]) {
+                    out.push(Target { path: "$dir/proportions/$name-${p.name}.target.gz", amount: amount * p.amount })
+                }
+            }
+        }
+    }
+    out.filter { t => t.amount > 0.0 }
+}
+
+pub fn read(assets: str, name: str) -> Vec<u8> needs { std.sys.Fs } fails { BadAsset } {
+    try { std.sys.Fs.read("$assets/$name")? } catch {
+        std.sys.IoError { .. } => fail BadAsset { what: "cannot read $name; run fetch first" }
+    }
+}
+pub fn read_text(assets: str, name: str) -> str needs { std.sys.Fs } fails { BadAsset } {
+    let bytes = read(assets, name)?
+    if name.ends_with(".gz") {
+        bytes = try { std.compress.gzip.decompress(bytes, 67_108_864)? } catch {
+            _ => fail BadAsset { what: "$name is not valid gzip" }
+        }
+    }
+    std.text.from_utf8(bytes) catch { Malformed { .. } => fail BadAsset { what: "$name is not text" } }
+}
+priv fn words(line: str) -> Vec<str> { line.replace("\t", " ").split(" ").filter { w => !w.is_empty() } }
+priv fn number(text: str) -> f64 fails { BadAsset } {
+    std.num.parse_f64(text) catch { Malformed { .. } => fail BadAsset { what: "expected a number, found $text" } }
+}
+priv fn count(text: str) -> u64 fails { BadAsset } {
+    let n = number(text)?
+    if n < 0.0 { fail BadAsset { what: "expected an index, found $text" } }
+    n.to_u64()
+}
+
+priv struct Obj { points: Vec<V3>, uvs: Vec<Uv>, groups: Map<str, Vec<Face>> }
+
+/// MakeHuman measures in decimetres. We use metres.
+priv fn read_obj(text: str) -> Obj fails { BadAsset } {
+    let obj = Obj { points: [], uvs: [], groups: Map.new() }
+    let group = ""
+    let faces: Vec<Face> = []
+    for line in text.lines() {
+        let w = words(line)
+        if w.len() < 2 { continue }
+        match w[0] {
+            "v" => obj.points.push(v3(number(w[1])?, number(w[2])?, number(w[3])?).mul(0.1))
+            "vt" => obj.uvs.push(Uv { u: number(w[1])?, v: number(w[2])? })
+            "g" => {
+                add_group(mut obj.groups, group, faces)
+                faces = []
+                group = w[1].clone()
+            }
+            "f" => {
+                let f = Face { corners: std.num.min(w.len() - 1, 4), at: [0u64; 4], uv: [0u64; 4] }
+                for k in 0..f.corners {
+                    let ids = w[k + 1].split("/")
+                    f.at[k] = count(ids[0])? - 1
+                    f.uv[k] = if ids.len() > 1 && !ids[1].is_empty() { count(ids[1])? - 1 } else { 0 }
+                }
+                faces.push(f)
+            }
+            _ => {}
+        }
+    }
+    add_group(mut obj.groups, group, faces)
+    obj
+}
+priv fn add_group(mut groups: Map<str, Vec<Face>>, name: str, faces: Vec<Face>) {
+    if faces.len() == 0 { return }
+    let all = groups.get_cloned(name) ?? []
+    for f in faces { all.push(f) }
+    groups.insert(name.clone(), move all)
+}
+priv fn Obj.group(o: Obj, name: str) -> Vec<Face> fails { BadAsset } {
+    o.groups.get_cloned(name) ?? fail BadAsset { what: "the base mesh has no group named $name" }
+}
+
+/// Move points by `amount` times the offsets listed in a shape file.
+priv fn apply(mut points: Vec<V3>, text: str, amount: f64) fails { BadAsset } {
+    for line in text.lines() {
+        let w = words(line)
+        if w.len() != 4 || w[0].starts_with("#") { continue }
+        let i = count(w[0])?
+        if i >= points.len() { fail BadAsset { what: "a shape file names a missing point" } }
+        points[i] = points[i].add(v3(number(w[1])?, number(w[2])?, number(w[3])?).mul(0.1 * amount))
+    }
+}
+
+priv fn mean(points: Vec<V3>, ids: Vec<u64>) -> V3 {
+    let sum = v3(0.0, 0.0, 0.0)
+    for i in ids { sum = sum.add(points[i]) }
+    sum.mul(1.0 / ids.len().to_f64())
+}
+priv fn points_of(faces: Vec<Face>) -> Vec<u64> {
+    let ids: Set<u64> = Set.new()
+    for f in faces { for k in 0..f.corners { let _ = ids.insert(f.at[k]) } }
+    ids.items_view().to_vec()
+}
+
+/// Face, tongue, and breast joints add detail this film does not animate.
+priv fn is_detail(name: str) -> bool {
+    for start in ["jaw", "special", "oris", "levator", "temporalis", "risorius", "oculi", "orbicularis", "tongue", "breast"] {
+        if name.starts_with(start) { return true }
+    }
+    false
+}
+
+priv struct Bone { name: str, parent: str, head: V3 }
+priv fn bad_rig(_e: std.json.Bad) -> BadAsset { BadAsset { what: "the skeleton file has an unexpected layout" } }
+
+priv fn read_bones(obj: Obj, points: Vec<V3>, json: str) -> Vec<Bone> fails { BadAsset, std.json.Bad } {
+    let root = std.json.Cursor.new(json)
+    let list = root.get_field("bones")? ?? root
+    let out: Vec<Bone> = []
+    while list.next_field()? is .Some(entry) {
+        let head = entry.value.field("head")?
+        let ids: Vec<u64> = match head.field("strategy")?.as_str()? {
+            "CUBE" => points_of(obj.group(head.field("cube_name")?.as_str()?)?)
+            "VERTEX" => [head.field("vertex_index")?.as_u64()?]
+            _ => head.field("vertex_indices")?.decode<Vec<u64>>()?
+        }
+        out.push(Bone {
+            name: std.text.from_utf8_slice(entry.key_raw) catch { Malformed { .. } => fail BadAsset { what: "bad joint name" } }
+            parent: entry.value.str_or("parent", "")?
+            head: mean(points, ids)
+        })
+    }
+    out
+}
+
+/// List joints with every parent before its children.
+priv fn order(bones: Vec<Bone>, parent: str, above: Option<u64>, mut joints: Vec<Joint>, mut place: Map<str, u64>) {
+    for b in bones {
+        if b.parent != parent { continue }
+        let here = above
+        if !is_detail(b.name) {
+            joints.push(Joint { name: b.name.clone(), parent: above, head: b.head })
+            here = .Some(joints.len() - 1)
+        }
+        // A detail joint passes its share of the skin to the joint above it.
+        place.insert(b.name.clone(), here ?? 0)
+        order(bones, b.name, here, mut joints, mut place)
+    }
+}
+
+priv fn read_weights(json: str, place: Map<str, u64>, points: u64, bones: u64) -> Vec<f64> fails { BadAsset, std.json.Bad } {
+    let out: Vec<f64> = Vec.filled(points * bones, 0.0)
+    let list = std.json.Cursor.new(json).field("weights")?
+    while list.next_field()? is .Some(entry) {
+        let name = std.text.from_utf8_slice(entry.key_raw) catch { Malformed { .. } => fail BadAsset { what: "bad joint name" } }
+        let .Some(bone) = place.get_cloned(name) else { continue }
+        let pairs = entry.value
+        while pairs.next_elem()? is .Some(pair) {
+            out[pair.index(0)?.as_u64()? * bones + bone] += pair.index(1)?.as_f64()?
+        }
+    }
+    for i in 0..points {
+        let sum: f64 = 0.0
+        for b in 0..bones { sum += out[i * bones + b] }
+        if sum <= 0.0 { continue }
+        for b in 0..bones { out[i * bones + b] = out[i * bones + b] / sum }
+    }
+    out
+}
+
+/// Remove chest detail that clothing always covers, and close the surface.
+/// The closing table comes from Anny (https://github.com/naver/anny),
+/// copyright NAVER, Apache-2.0.
+priv fn plain_chest(faces: Vec<Face>) -> Vec<Face> fails { BadAsset } {
+    let out: Vec<Face> = []
+    let uv: Map<u64, u64> = Map.new()
+    for f in faces {
+        let detail = false
+        for k in 0..f.corners {
+            if (f.at[k] >= 1778 && f.at[k] < 1794) || (f.at[k] >= 8450 && f.at[k] < 8466) { detail = true }
+        }
+        if !detail { out.push(f); continue }
+        for k in 0..f.corners { uv.insert(f.at[k], f.uv[k]) }
+    }
+    let caps: Vec<[u64; 4]> = [
+        [8437, 8438, 8439, 8440], [8436, 8437, 8440, 8441], [8435, 8436, 8441, 8442], [8434, 8435, 8442, 8443],
+        [8449, 8434, 8443, 8444], [8448, 8449, 8444, 8445], [8447, 8448, 8445, 8446],
+        [1762, 1771, 1770, 1763], [1763, 1770, 1769, 1764], [1764, 1769, 1768, 1765], [1765, 1768, 1767, 1766],
+        [1762, 1777, 1772, 1771], [1777, 1776, 1773, 1772], [1776, 1775, 1774, 1773],
+    ]
+    for at in caps {
+        let f = Face { corners: 4, at, uv: [0u64; 4] }
+        for k in 0..4 {
+            f.uv[k] = uv.get_cloned(at[k]) ?? fail BadAsset { what: "the base mesh has an unexpected layout" }
+        }
+        out.push(f)
+    }
+    out
+}
+
+/// Build a body. `details` are extra shape files for the face and expression.
+pub fn Body.make(assets: str, shape: Shape, details: Vec<Target>) -> Body needs { std.sys.Fs } fails { BadAsset } {
+    let obj = read_obj(read_text(assets, "mpfb/3dobjs/base.obj")?)?
+    let points = obj.points.clone()
+    for t in shape.targets() { apply(mut points, read_text(assets, t.path)?, t.amount)? }
+    for t in details { apply(mut points, read_text(assets, t.path)?, t.amount)? }
+
+    let faces = obj.group("body")?
+    for extra in ["helper-l-eye", "helper-r-eye"] { for f in obj.group(extra)? { faces.push(f) } }
+    faces = plain_chest(faces)?
+    // Stand her on the floor.
+    let floor: f64 = 100.0
+    for i in points_of(faces) { floor = std.f64.min(floor, points[i].y) }
+    for i in 0..points.len() { points[i] = points[i].sub(v3(0.0, floor, 0.0)) }
+
+    let joints: Vec<Joint> = []
+    let place: Map<str, u64> = Map.new()
+    let bones = try { read_bones(obj, points, read_text(assets, "mpfb/rigs/standard/rig.default.json")?)? } catch {
+        std.json.Bad { .. } => fail BadAsset { what: "the skeleton file has an unexpected layout" }
+        e => fail e
+    }
+    order(bones, "", .None, mut joints, mut place)
+    // MakeHuman puts the root on the skin of her back. Move it between the hips.
+    let hips = v3(0.0, 0.0, 0.0)
+    for j in joints { if j.name.starts_with("upperleg01.") { hips = hips.add(j.head.mul(0.5)) } }
+    for i in 0..joints.len() { if joints[i].name == "root" { joints[i].head = hips } }
+    let weights = try {
+        read_weights(read_text(assets, "mpfb/rigs/standard/weights.default.json")?, place, points.len(), joints.len())?
+    } catch {
+        std.json.Bad { .. } => fail BadAsset { what: "the weights file has an unexpected layout" }
+        e => fail e
+    }
+    let skin = Mesh { bones: joints.len(), points: move points, weights: move weights, faces: move faces, uvs: obj.uvs.clone() }
+    let lash_lines: Vec<Vec<V3>> = []
+    for side in ["l", "r"] {
+        for part in ["1", "2"] {
+            lash_lines.push(points_of(obj.group("helper-$side-eyelashes-$part")?).map { i => skin.points[i] })
+        }
+    }
+    Body {
+        tights: skin.part(obj.group("helper-tights")?)
+        eyes: [ball(skin.points, obj.group("helper-l-eye")?), ball(skin.points, obj.group("helper-r-eye")?)]
+        lash_lines, joints, skin
+    }
+}
+
+/// Centre and radius of a round group of faces.
+priv fn ball(points: Vec<V3>, faces: Vec<Face>) -> (V3, f64) {
+    let low = v3(100.0, 100.0, 100.0)
+    let high = v3(-100.0, -100.0, -100.0)
+    for i in points_of(faces) {
+        let p = points[i]
+        low = v3(std.f64.min(low.x, p.x), std.f64.min(low.y, p.y), std.f64.min(low.z, p.z))
+        high = v3(std.f64.max(high.x, p.x), std.f64.max(high.y, p.y), std.f64.max(high.z, p.z))
+    }
+    (low.add(high).mul(0.5), (high.x - low.x) * 0.5)
+}

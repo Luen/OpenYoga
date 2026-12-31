@@ -1,5 +1,5 @@
-/// OpenYoga realism test. An original adult instructor built from CC0 MakeHuman
-/// data moves into Warrior II and back. Metres, Y up. Reads target/openyoga.
+/// OpenYoga realism test. An original adult instructor shaped from CC0 MakeHuman
+/// data, with our own clothes, eyes, and hair, moves into Warrior II and back. Metres, Y up. Reads target/openyoga.
 /// Create an empty file named target/openyoga/close for a close-up of the face.
 /// DRAFT: a qualified yoga teacher has not reviewed this movement.
 namespace bloodshot.openyoga_instructor
@@ -79,8 +79,8 @@ priv fn part(mut g: bloodshot.Geometry3D, name: str, motion: Motion) -> Part nee
     Part { mesh: g.painted_dynamic_mesh(move mesh, paint, false)?, skin: move skin }
 }
 /// Strands baked as plain tubes. A Groom3D here traced 20 times slower, and this hair only follows the head.
-priv fn strands(mut g: bloodshot.Geometry3D) -> bloodshot.MeshId needs { std.sys.Fs } fails { bloodshot.Error } {
-    let b = load("hairmesh.bin")?
+priv fn strands(mut g: bloodshot.Geometry3D, name: str) -> bloodshot.MeshId needs { std.sys.Fs } fails { bloodshot.Error } {
+    let b = load(name)?
     let nv = word(b, 0).to_u64()
     let ni = word(b, 1).to_u64()
     if b.len() != (2 + nv*8 + ni) * 4 { fail bad("hair file has the wrong length") }
@@ -96,10 +96,9 @@ priv fn strands(mut g: bloodshot.Geometry3D) -> bloodshot.MeshId needs { std.sys
 }
 
 pub struct Room {
-    priv body: Part, priv top: Part, priv legs: Part, priv eyes: Part, priv brows: Part, priv lashes: Part
-    priv hair: bloodshot.MeshId, priv motion: Motion
+    priv body: Part, priv top: Part, priv legs: Part, priv eyes: Part
+    priv hair: bloodshot.MeshId, priv brows: bloodshot.MeshId, priv lashes: bloodshot.MeshId, priv motion: Motion
     priv skin_map: bloodshot.Map3D, priv eye_map: bloodshot.Map3D
-    priv brow_a: bloodshot.Map3D, priv lash_a: bloodshot.Map3D, priv top_a: bloodshot.Map3D
     priv mat: bloodshot.MeshId, priv sweep: bloodshot.MeshId, priv card: bloodshot.MeshId
     priv close: bool
 }
@@ -122,15 +121,15 @@ impl bloodshot.Painter for Room {
             })
             let white = v(1.0, 1.0, 1.0)
             show(mut stage, r.body, t, bloodshot.Material3D { albedo: white, albedo_map: r.skin_map, roughness: 0.46, base_ior: 1.4, subsurface_radius: v(0.0024, 0.0010, 0.0006) })
-            show(mut stage, r.top, t, bloodshot.Material3D { albedo: bloodshot.V3.srgb(206u8, 104u8, 76u8), alpha_map: r.top_a, roughness: 0.82, grain: .Knit, texture_scale: 260.0, texture_strength: 0.35 })
-            show(mut stage, r.legs, t, bloodshot.Material3D { albedo: bloodshot.V3.srgb(38u8, 78u8, 84u8), roughness: 0.74, grain: .Knit, texture_scale: 420.0, texture_strength: 0.25 })
+            show(mut stage, r.top, t, bloodshot.Material3D { albedo: bloodshot.V3.srgb(206u8, 104u8, 76u8), roughness: 0.82 })
+            show(mut stage, r.legs, t, bloodshot.Material3D { albedo: bloodshot.V3.srgb(38u8, 78u8, 84u8), roughness: 0.74 })
             show(mut stage, r.eyes, t, bloodshot.Material3D { albedo: white, albedo_map: r.eye_map, roughness: 0.08 })
-            show(mut stage, r.brows, t, bloodshot.Material3D { albedo: v(0.065, 0.038, 0.026), alpha_map: r.brow_a, roughness: 0.7 })
-            show(mut stage, r.lashes, t, bloodshot.Material3D { albedo: v(0.02, 0.014, 0.012), alpha_map: r.lash_a, roughness: 0.6 })
             let j = r.motion.head
             let bind = v(m[j*3], m[j*3+1], m[j*3+2])
             let pose = bloodshot.Transform3D { x: v(m[h], m[h+3], m[h+6]), y: v(m[h+1], m[h+4], m[h+7]), z: v(m[h+2], m[h+5], m[h+8]), origin: head.sub(row(m, h, bind)) }
             stage.scene3d.instance(r.hair, pose, bloodshot.Material3D { albedo: v(0.052, 0.027, 0.017), roughness: 0.38, anisotropy: 0.6 })
+            stage.scene3d.instance(r.brows, pose, bloodshot.Material3D { albedo: v(0.065, 0.038, 0.026), roughness: 0.6 })
+            stage.scene3d.instance(r.lashes, pose, bloodshot.Material3D { albedo: v(0.02, 0.014, 0.012), roughness: 0.6 })
             stage.scene3d.instance(r.mat, bloodshot.Transform3D.at(v(0.0, -0.004, 0.0)), bloodshot.Material3D { albedo: bloodshot.V3.srgb(126u8, 142u8, 118u8), roughness: 0.9 })
             stage.scene3d.instance(r.sweep, bloodshot.Transform3D.at(v(0.0, -0.009, 0.0)), bloodshot.Material3D { albedo: bloodshot.V3.srgb(226u8, 211u8, 192u8), roughness: 0.85 })
             let up = v(0.0, 1.0, 0.0)
@@ -151,10 +150,9 @@ priv fn film(close: bool) -> bloodshot.Scene<Room> needs { std.sys.Fs } fails { 
     let g = bloodshot.Geometry3D {}
     let room = Room {
         body: part(mut g, "body.bin", motion)?, top: part(mut g, "top.bin", motion)?, legs: part(mut g, "leggings.bin", motion)?
-        eyes: part(mut g, "eyes.bin", motion)?, brows: part(mut g, "brows.bin", motion)?, lashes: part(mut g, "lashes.bin", motion)?
-        hair: strands(mut g)?, motion: motion.clone()
+        eyes: part(mut g, "eyes.bin", motion)?
+        hair: strands(mut g, "hairmesh.bin")?, brows: strands(mut g, "brows.bin")?, lashes: strands(mut g, "lashes.bin")?, motion: motion.clone()
         skin_map: g.encoded_image(load("skin.png")?)?, eye_map: g.encoded_image(load("eye.png")?)?
-        brow_a: g.encoded_image(load("brow_a.png")?)?, lash_a: g.encoded_image(load("lash_a.png")?)?, top_a: g.encoded_image(load("top_a.png")?)?
         mat: g.add(bloodshot.Mesh3D.slab(v(1.95, 0.008, 0.68), 0.003))
         sweep: g.add(bloodshot.Mesh3D.cyclorama(14.0, 6.0, -2.6, 1.2, 6.0)), card: g.add(bloodshot.Mesh3D.panel())
         close

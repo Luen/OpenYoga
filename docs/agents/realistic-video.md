@@ -52,15 +52,18 @@ repository.
 
 ### Test 2: realistic figure
 
-An original adult built with Anny and CC0 MakeHuman skin, eyes, brows, lashes,
-and a top went through the same movement. **Stills looked like a real person at
-normal viewing distance, without using Blender.** The scripts and setup steps are
+An adult shaped from CC0 MakeHuman body data went through the same movement. Her
+clothes, eyes, brows, lashes, and hair are our own. **She looked like a real
+person at normal viewing distance, without using Blender.** The code and setup steps are
 in [experiments/realistic-instructor](../../experiments/realistic-instructor/README.md).
 The approach:
 
-1. Build the body in Python with Anny, and smooth it with one subdivision step.
-2. Fit clothes and eyes using the MakeHuman `.mhclo` files. The leggings came
-   from the base mesh's `helper-tights` shape.
+1. Read MakeHuman's body data directly in Blood, and smooth it with one
+   subdivision step. A first version used Python and Anny; the Blood version
+   gives the same body to within 0.001 mm.
+2. Cut clothes from the base mesh's smooth `helper-tights` shape, using simple
+   curves for the neckline and armholes. Rest the shoulders on the skin, and let
+   the rest hang from its own smooth shape.
 3. Set joint rotations directly on the model's own skeleton instead of using
    the motion solver. The front knee was exactly 101°, as authored, and the
    ankles did not drift.
@@ -75,12 +78,15 @@ Problems worth avoiding:
   samples per pixel. This suits tied-back hair only.
 - **Scrambled skin:** pass MakeHuman texture coordinates through unchanged. Do
   not flip them vertically.
-- **Blank eyes:** remove the body's plain eyeballs and the clear outer layer of
-  the detailed eyes.
+- **Blank eyes:** remove the body's plain eyeballs, which have no iris.
 - **Sliding feet:** pivot any pelvis rotation at the hip joint.
+- **Wrong root joint:** MakeHuman places the root on the skin of the back. Move it
+  between the hips, or the front knee misses its target by a degree.
+- **Grid on fabric:** Bloodshot's `Knit` grain showed the mesh's squares on these
+  clothes. Plain fabric looked better.
 
 Still to improve: fabric folds, breathing, a less rigid torso, and closer views
 of the hair. A yoga teacher has not reviewed the movement.
 
-Anny with Bloodshot is the leading option, but no production tool has been
+MakeHuman data with Bloodshot is the leading option, but no production tool has been
 chosen. Blender remains the fallback for hair and clothing.

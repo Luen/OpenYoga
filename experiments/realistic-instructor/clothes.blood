@@ -1,0 +1,113 @@
+/// Original clothes, cut from a smooth shape around the body.
+namespace instructor
+
+/// Heights and widths that place the clothes on this body, in metres.
+@derive(Copy)
+pub struct Fit { pub waist: f64, pub hem: f64, pub shoulder: V3, pub neck: V3 }
+
+pub fn Fit.of(b: Body) -> Fit fails { BadAsset } {
+    Fit {
+        waist: b.head_of("upperleg01.L")?.y + 0.155
+        hem: b.head_of("foot.L")?.y + 0.055
+        shoulder: b.head_of("upperarm01.L")?
+        neck: b.head_of("neck01")?
+    }
+}
+
+/// Distance inside an ellipse edge: positive outside the hole, in metres.
+priv fn outside(x: f64, y: f64, wide: f64, tall: f64) -> f64 {
+    let far = std.f64.sqrt(x * x / wide / wide + y * y / tall / tall)
+    (far - 1.0) * std.f64.min(wide, tall)
+}
+
+/// Positive where the leggings cover the body. Zero is the edge.
+pub fn Fit.legs(f: Fit, p: V3) -> f64 {
+    std.f64.min(std.f64.min(p.y - f.hem, f.waist - p.y), 0.34 - std.f64.abs(p.x))
+}
+
+/// Positive where the tank top covers the body. Zero is the edge.
+pub fn Fit.top(f: Fit, p: V3) -> f64 {
+    let x = std.f64.abs(p.x)
+    // Armholes curve in towards the neck, leaving wide shoulder straps.
+    let arm = std.f64.min(outside(x - f.shoulder.x - 0.012, p.y - f.shoulder.y + 0.012, 0.076, 0.110), f.shoulder.x + 0.006 - x)
+    // A scoop neck, lower at the front than at the back.
+    let front = p.z > f.neck.z
+    let neck = outside(x, p.y - f.neck.y - 0.045, 0.088, if front { 0.125 } else { 0.080 })
+    // Nothing above the straps, such as her head, is part of the top.
+    let height = std.f64.min(p.y - f.waist + 0.035, f.neck.y + 0.06 - p.y)
+    std.f64.min(std.f64.min(arm, neck), height)
+}
+
+/// Fit `cloth` to the skin. Where `loose` is 0 it rests 3 mm off the skin, and
+/// where it is 1 it keeps its own smooth shape, 6 mm further out.
+priv fn wrap(cloth: Mesh, skin: Mesh, loose: V3 -> f64) -> Mesh {
+    let normals = skin.normals()
+    let out = Mesh { bones: cloth.bones, faces: cloth.faces.clone(), uvs: cloth.uvs.clone() }
+    for i in 0..cloth.points.len() {
+        let p = cloth.points[i]
+        // Follow a blend of the closest skin, so the cloth stays smooth.
+        let closest: f64 = 1.0
+        for q in skin.points {
+            if std.f64.abs(q.y - p.y) < 0.03 { closest = std.f64.min(closest, q.sub(p).size()) }
+        }
+        let spot = v3(0.0, 0.0, 0.0)
+        let way = v3(0.0, 0.0, 0.0)
+        let total: f64 = 0.0
+        let near: Vec<(u64, f64)> = []
+        for k in 0..skin.points.len() {
+            let q = skin.points[k]
+            if std.f64.abs(q.y - p.y) > closest + 0.012 { continue }
+            let far = q.sub(p).size() - closest
+            if far > 0.012 { continue }
+            let share = 1.0 - far / 0.012
+            spot = spot.add(q.mul(share))
+            way = way.add(normals[k].mul(share))
+            total += share
+            near.push((k, share))
+        }
+        if total <= 0.0 {
+            out.points.push(p)
+            for w in 0..cloth.bones { out.weights.push(cloth.weight(i, w)) }
+            continue
+        }
+        let n = way.unit()
+        let off = p.sub(spot.mul(1.0 / total)).dot(n)
+        out.points.push(p.add(n.mul((0.003 - off) * (1.0 - loose(p)) + 0.006 * loose(p))))
+        for w in 0..cloth.bones {
+            let sum: f64 = 0.0
+            for (k, share) in near { sum += skin.weight(k, w) * share }
+            out.weights.push(sum / total)
+        }
+    }
+    out
+}
+
+pub struct Outfit { pub top: Mesh, pub leggings: Mesh }
+
+pub fn Outfit.make(b: Body, f: Fit) -> Outfit {
+    let legs = b.tights.smooth()
+    let cloth = legs.smooth()
+    // Close at the shoulders and looser below the chest.
+    let chest = f.shoulder.y - 0.03
+    let rough = cloth.part(cloth.faces.filter { face => f.top(cloth.points[face.at[0]]) > -0.03 })
+    let top = wrap(rough, b.skin.smooth(), { p => std.f64.clamp((chest - p.y) / 0.09, 0.0, 1.0) })
+    Outfit {
+        leggings: legs.cut(legs.points.map { p => f.legs(p) })
+        top: top.cut(top.points.map { p => f.top(p) })
+    }
+}
+
+/// The skin that shows: no eyeballs, and nothing well inside the clothes.
+pub fn bare_skin(b: Body, f: Fit) -> Vec<Face> fails { BadAsset } {
+    let eyes = [b.joint("eye.L")?, b.joint("eye.R")?]
+    b.skin.faces.filter { face =>
+        let covered = true
+        let eyeball = true
+        for k in 0..face.corners {
+            let p = b.skin.points[face.at[k]]
+            if f.legs(p) < 0.02 && f.top(p) < 0.02 { covered = false }
+            if b.skin.weight(face.at[k], eyes[0]) + b.skin.weight(face.at[k], eyes[1]) <= 0.5 { eyeball = false }
+        }
+        !covered && !eyeball
+    }
+}
