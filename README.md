@@ -35,7 +35,8 @@ Phases refer to the [roadmap](#roadmap).
 | Instruction | Full guidance or fewer cues | 2 |
 | Warm-up and cool-down | Normal or extended | 2 |
 | Pose preferences | Like, dislike, or exclude individual poses | 2 |
-| Voice and music | Choose a voice and music style, or turn music off | 2 |
+| Voice | Choose a voice and how much it says | 2 |
+| Music | Play your own music app, use OpenYoga's free music, or turn it off | 1–2 |
 | Presets | Save favourite combinations of settings | 2 |
 
 ### Follow a practice
@@ -165,12 +166,100 @@ media. A single clock drives everything, so pausing or skipping cannot leave
 voice, video, and captions out of step. Each platform's media player follows
 that clock through the same small interface.
 
+## Making the content
+
+AI tools can help a small project produce a large library. People still direct
+the work, check it, and approve it. The service details below were checked in
+December 2026 and can change, so check them again before relying on them.
+
+### Music
+
+1. **Your own music.** Start a playlist in Spotify, YouTube Music, Apple Music,
+   or any other app, then start a practice. On phones, OpenYoga plays its voice
+   alongside that music and asks the system to lower the music during cues
+   where supported. No account connection is needed. Test this with each major
+   app, because some may pause instead.
+2. **OpenYoga music.** A small built-in library for everyone else, available
+   offline. Use Creative Commons music that allows redistribution and use with
+   video: CC0 or CC BY. Avoid NC and ND licences.
+3. **AI-generated music.** Fill gaps in the library with instrumental tracks
+   made in advance using Google's
+   [Lyria 4](https://aistudio.google.com/docs/music-generation), which cost
+   $0.10 per request when checked. Tracks can match the arc of a class, from
+   warm-up to rest. Label them as AI-generated and keep their provenance
+   metadata.
+
+**Why not connect accounts directly?** It is a good idea in principle, but the
+services restrict it:
+
+- [Spotify's developer policy](https://developer.spotify.com/policy) prohibits
+  synchronising its music with video and overlapping it with other audio. A
+  guided class does both. Playback also requires Premium, and wider API access
+  needs Spotify's approval.
+- No official YouTube Music playback API was found.
+  [YouTube's policies](https://developers.google.com/youtube/terms/developer-policies)
+  also restrict hidden players and separating audio from video.
+
+Playing music in the user's own app avoids building on those APIs. Consider a
+direct connection only with written permission from the service.
+
+### Video
+
+Create realistic 3D demonstrations and render them as short video clips. This
+suits a generator well: every clip can start and end in an exactly matching
+position, with the same lighting and camera, so clips join cleanly. It also
+makes it practical to offer different instructors, body types, camera angles,
+and modifications.
+
+Proposed pipeline:
+
+1. **Character:** design original instructors in
+   [Blender](https://www.blender.org/). [MPFB](https://extensions.blender.org/add-ons/mpfb/)
+   is a possible starting point; its bundled assets are CC0.
+2. **Movement:** begin with key poses, then animate the transitions. Use motion
+   capture from a consenting yoga teacher where hand animation looks wrong.
+3. **Claude's role:** write and run Blender scripts for scenes, cameras, poses,
+   batch rendering, and checks for errors such as feet sliding or limbs
+   intersecting.
+4. **Review:** a qualified teacher checks alignment, weight, breathing, and
+   timing before a clip is used.
+5. **Export:** render each clip in sizes suited to phones and larger screens.
+
+Convincing human movement, skin, clothing, and floor contact are hard, and
+Claude may not reach that quality alone. Test one short flow first. If it looks
+unnatural, use more motion capture, a stylised look, or filmed teachers.
+
+### Voice
+
+Generate cues in advance and ship them as audio files. This keeps practices
+offline, consistent, and free of per-use costs. Store every script as text so
+that cues can be reviewed, captioned, translated, and regenerated.
+
+| Option | Notes |
+|---|---|
+| **[Google Gemini speech](https://aistudio.google.com/docs/speech-generation)** | Start here. Google does not claim ownership of output, and no ban on sharing the files was found. |
+| **[ElevenLabs](https://elevenlabs.io/terms-of-use)** | Include in listening tests. Commercial use needs a paid plan, and some of its [terms](https://elevenlabs.io/creative-terms) restrict sharing output as standalone files. Get written confirmation before putting clips in an open repository. |
+| **Human recordings** | Welcome from contributors, with written consent. |
+
+Compare the same calm, slow script in each and let yoga practitioners choose.
+Pay particular attention to pacing and Sanskrit pronunciation. Never clone a
+real person's voice without written consent, and tell users when a voice is
+AI-generated.
+
+### Asset records
+
+Record the tool, model version, prompt or script, date, applicable terms, and
+human reviewer for every generated asset. Whether AI output can be protected by
+copyright varies by country, so confirm how to license it before release.
+
 ## Roadmap
 
 0. **Test the foundation.** A Blood app on Android, iOS, and the web that plays
-   three placeholder clips in a row with voice, captions, and pause.
+   three short 3D test clips in a row with voice, captions, and pause, while
+   music plays in another app.
    *Done when it runs on a real Android phone, a real iPhone, and current
-   desktop browsers, with no visible gap between clips.*
+   desktop browsers, with no visible gap between clips, and a yoga teacher
+   finds the movement believable.*
 1. **Prove it.** One style, one level, a small reviewed pose set, and basic
    playback on all three platforms.
    *Done when someone can generate and complete a 10-minute practice on each
@@ -214,7 +303,9 @@ source today. Choose one before accepting outside contributions. Options:
 
 ## Open questions
 
-- Should demonstrations use filmed teachers, 3D animation, or illustrations?
+- Can 3D instructors look natural enough, or do we need more motion capture or
+  filming?
+- Which AI voice sounds best, and do its terms allow open redistribution?
 - Which style and level should come first?
 - Who will review the content, and how will reviews be recorded?
 - How will media hosting and app store fees be funded?

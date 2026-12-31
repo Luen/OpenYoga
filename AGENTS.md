@@ -54,6 +54,26 @@ APIs.
 6. **Protect privacy.** Practice history and health data stay on the device
    unless the user opts in. Never commit secrets or signing keys.
 
+## Generated content
+
+Follow "Making the content" in the README.
+
+- Ask before using a paid service, and never commit its API key.
+- Generate music and voice in advance. The app must not call an AI service
+  during a practice.
+- Save the tool, model version, prompt or script, date, and terms with each
+  asset. Keep any provenance metadata or watermark.
+- Check the service's current terms before adding its output. Do not commit
+  ElevenLabs audio until the maintainer confirms that redistribution is allowed.
+- Do not integrate Spotify or YouTube playback APIs. Let users play music in
+  their own app alongside OpenYoga.
+- Design original instructors. Never imitate a real person's face or voice
+  without written consent, or model one on another app's instructor.
+- Keep Blender source files and scripts so clips can be rendered again. Clips
+  that join must share the same pose, camera, and lighting at the join.
+- Treat generated movement and cues as `draft` until a qualified human reviews
+  them.
+
 ## Architecture
 
 Follow the proposed layout in the README when creating code.
