@@ -32,7 +32,12 @@ stills before rendering a long clip.
 ## What we have learned
 
 In December 2026 we tested [Bloodshot](https://github.com/anomalyco/bloodshot)
-v0.1.2, a film tool written in Blood, on an Apple M2 with 16 GB of memory:
+v0.1.2, a film tool written in Blood, on an Apple M2 with 16 GB of memory.
+Read its official agent skill, `skills/bloodshot` in its repository, before
+writing a film. Links to source files in the skill work only inside that
+repository.
+
+### Test 1: sculpted figure
 
 - It sculpted, animated, lit, and rendered an original figure moving into
   Warrior II. The result was recognisable but stylised, not realistic.
@@ -45,6 +50,35 @@ v0.1.2, a film tool written in Blood, on an Apple M2 with 16 GB of memory:
   needed converting.
 - A 1280×720 frame took about 1.8 seconds at 16 samples per pixel.
 
-No production tool has been chosen. The next test should use a realistic model
-from [Human models](human-models.md). Blender remains the fallback for rigging,
-hair, and clothing.
+### Test 2: realistic figure
+
+An original adult built with Anny and CC0 MakeHuman skin, eyes, brows, lashes,
+and a top went through the same movement. **Stills looked like a real person at
+normal viewing distance, without using Blender.** The approach:
+
+1. Build the body in Python with Anny, and smooth it with one subdivision step.
+2. Fit clothes and eyes using the MakeHuman `.mhclo` files. The leggings came
+   from the base mesh's `helper-tights` shape.
+3. Set joint rotations directly on the model's own skeleton instead of using
+   the motion solver. The front knee was exactly 101°, as authored, and the
+   ankles did not drift.
+4. Export meshes, bone weights, and motion to simple binary files, then deform
+   them in Blood with up to eight bones per point.
+
+Problems worth avoiding:
+
+- **Slow hair:** `Groom3D` made ray tracing about 20 times slower, and hair
+  shading (`HairPigment`) was also slow. Strands baked into a normal mesh with an
+  ordinary material were much faster: about 2.8 seconds per 1280×720 frame at 16
+  samples per pixel. This suits tied-back hair only.
+- **Scrambled skin:** pass MakeHuman texture coordinates through unchanged. Do
+  not flip them vertically.
+- **Blank eyes:** remove the body's plain eyeballs and the clear outer layer of
+  the detailed eyes.
+- **Sliding feet:** pivot any pelvis rotation at the hip joint.
+
+Still to improve: fabric folds, breathing, a less rigid torso, and closer views
+of the hair. A yoga teacher has not reviewed the movement.
+
+Anny with Bloodshot is the leading option, but no production tool has been
+chosen. Blender remains the fallback for hair and clothing.

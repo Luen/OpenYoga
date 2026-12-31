@@ -1,0 +1,147 @@
+# Research, recommendations, and ideas
+
+This records what we found while planning OpenYoga in December 2026, and what we
+would do next. **Findings** were checked at the time and can go out of date.
+**Recommendations and ideas** are suggestions from Claude, the AI agent that did
+the research. They are not decisions until the maintainer agrees.
+
+## The short version
+
+1. **A realistic 3D instructor is possible with free, open tools.** Still images
+   from our second test look like a real person at normal viewing distance.
+2. **Movement is now the hardest part**, not appearance. Breathing, weight
+   shifts, and correct alignment need a yoga teacher's input.
+3. **Blood suits the generator and app logic.** Playing media on all three
+   platforms is its biggest unproven risk.
+4. **Let people play their own music app** instead of connecting accounts.
+5. **Generate voices once** and ship them as files.
+
+## Findings
+
+### App language
+
+| Option | Finding |
+|---|---|
+| **[Blood](https://github.com/anomalyco/blood)** (chosen) | UI hosts for Android, iOS, and web. Early pre-alpha, with no backward compatibility before 1.0. No video playback package found in v0.0.28. This comes from reading its repository; we have not built an app with it |
+| **[Flutter](https://flutter.dev/)** (fallback) | Mature, with established media plugins |
+| **[Rattle](https://github.com/anthropics/rattle)** (rejected) | Unmaintained, and only supports x86-64 Linux |
+
+### 3D tools
+
+Only Bloodshot was tested. The others were compared from their documentation,
+source code, and issue trackers.
+
+| Tool | Finding |
+|---|---|
+| **[Bloodshot](https://github.com/anomalyco/bloodshot)** (leading) | Film tool written in Blood. Good skin, light, and cloth rendering. Cannot yet import animated characters, but our workaround succeeds |
+| **[Blender](https://www.blender.org/)** (fallback) | Most complete choice for people, clothing, hair, and motion capture |
+| **[Sculta](https://github.com/wrong-nebula/sculta)** | Modelling for AI agents. Suited to solid objects such as props, not people. [Forma](https://github.com/Maathony/forma-rust-blender-) is its old name, and [RayCodes_Forma](https://github.com/47thtechcorner/RayCodes_Forma) is a tutorial |
+| **[BoneDry](https://github.com/wrong-nebula/bonedry) and [Jolteon](https://github.com/wrong-nebula/jolteon)** | Rigging and rendering tools from Sculta's author. Very new, and include no realistic person |
+| **[blender-blood](https://github.com/codejunkie99/blender-blood)** | Very early, with no licence detected |
+| **MetaHuman** | Possibly the most realistic, but [its hardware guide](https://dev.epicgames.com/documentation/metahuman/metahuman-hardware-requirements-in-unreal-engine) asks for more than our 16 GB M2 test Mac. Its licence page could not be read |
+
+### Realistic people
+
+[Anny](https://github.com/naver/anny) with CC0 MakeHuman skin worked best, and
+did not need Blender. See [Human models](agents/human-models.md) for every model
+considered, and [Realistic video](agents/realistic-video.md) for both tests, the
+method, and the problems we solved.
+
+The most important licence finding: **a pack labelled CC0 can contain files that
+say otherwise.** Several MakeHuman hair and skin files said AGPL3 or CC BY. We
+left those out and generated the hair ourselves. The skin file we used has no
+licence text of its own, so we rely on its pack's CC0 listing. Ask MakeHuman to
+confirm it before release.
+
+### Music and voice
+
+- [Spotify's policy](https://developer.spotify.com/policy) bans syncing its music
+  to video and overlapping it with other audio. No official YouTube Music
+  playback API was found.
+- Google's [Lyria 4](https://aistudio.google.com/docs/music-generation) can create
+  instrumental tracks for $0.10 per request.
+- Google's speech service is the simplest place to start for voices.
+  [ElevenLabs](https://elevenlabs.io/creative-terms) restricts some standalone
+  sharing of files, so it needs written confirmation first.
+- No music or voice has been generated yet.
+
+### Render time
+
+On an Apple M2 with 16 GB, a realistic 1280×720 frame takes about 2.8 seconds at
+16 samples per pixel. One minute of video at 30 frames per second would take
+about 84 minutes.
+
+## Recommendations
+
+1. **Keep Anny with Bloodshot** for the next tests. Return to Blender only if
+   clothing, hair, or deep poses cannot be made convincing.
+2. **Involve a yoga teacher now**, before making more poses. Ask them to review
+   Warrior II, then record reference movement for a short flow.
+3. **Prefer motion capture for transitions.** Scripted movement can hold exact
+   angles but looks stiff. Use captured movement for timing and weight, then
+   correct key joint angles to the teacher's targets.
+4. **Test the hardest poses early:** Downward-Facing Dog, a deep forward fold,
+   and a seated twist. They will reveal problems with hips, shoulders, and
+   clothing that Warrior II hides.
+5. **Test media playback in Blood before building a pose library.** Rendered
+   clips have little value if they cannot join smoothly on each platform.
+6. **Choose licences soon.** Our suggestion is MPL-2.0 for code, which keeps
+   changes to its files open while allowing app store releases, and CC BY 4.0
+   for content. This is the maintainer's decision, and not legal advice.
+
+## Ideas
+
+### Making video affordable
+
+- **Render breathing loops, not long holds.** Render each transition once, plus a
+  short, seamless breathing loop for each pose. The app repeats the loop for as
+  long as the hold lasts, so any hold length uses the same small file.
+- **Mirror clips for the other side.** This could almost halve the work for
+  one-sided poses. Avoid text or uneven clothing on the instructor.
+- **Use a few hub poses.** If most transitions begin or end in poses such as
+  Mountain or Downward-Facing Dog, far fewer transition clips are needed.
+- **Keep one skeleton for every instructor.** The same movement could then be
+  rendered with different bodies, though contact points will need checking.
+
+As a rough example, 100 transitions of 4 seconds and 60 breathing loops of 6
+seconds make 760 seconds of video. That is about 18 hours of rendering for one
+instructor and camera angle at 720p on the test Mac. 1080p has 2.25 times as many
+pixels, so allow roughly 40 hours.
+
+### Making the instructor more convincing
+
+- Add breathing in the ribs, belly, and shoulders, timed to the voice cues.
+- Add small balance corrections, blinks, and natural eye movement.
+- Simulate the top so it folds and hangs, instead of moving like skin.
+- Add loose hairs and a softer hairline for closer views.
+- Press hands and feet slightly into the mat.
+
+### Checking quality automatically
+
+- Compare joint angles with ranges set by a teacher.
+- Fail a clip if a planted foot slides or a limb passes through the body.
+- Compare the first and last frames of clips that are meant to join.
+- Save reference stills, and compare them after every tool upgrade.
+
+These checks find technical errors. They do not replace a teacher's review.
+
+### Making OpenYoga stand out
+
+- Let people choose an instructor whose body is closer to their own, and show
+  modifications as normal options rather than lesser ones.
+- Offer extra camera angles for complex poses. 3D makes this possible without
+  filming again.
+- Explain why each pose was chosen.
+- Add an audio-only mode with fuller descriptions, which would also help blind
+  and low-vision users.
+- Tell users clearly that instructors and voices are computer-generated.
+
+## Suggested next steps
+
+1. Improve the Warrior II clip with breathing and natural clothing.
+2. Have a yoga teacher review it.
+3. Make three short clips that join: Mountain, Warrior II, and the transition
+   between them.
+4. Play them in a small Blood app on Android, iOS, and the web, with one voice
+   and captions.
+5. Decide whether to continue with 3D, add motion capture, or film teachers.

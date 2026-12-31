@@ -22,6 +22,7 @@ describe planned work as finished.
 | Voice, music, or any generated asset | [Audio and generated content](docs/agents/content.md) |
 | Tests or checking your work | [Testing](docs/agents/testing.md) |
 | Dependencies, tools, or new releases | [Updates and upgrades](docs/agents/updates.md) |
+| Past research, open ideas, or what to do next | [Research and ideas](docs/research.md) |
 
 ## Always
 

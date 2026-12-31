@@ -207,10 +207,11 @@ direct connection only with written permission from the service.
 ### Video
 
 Create realistic 3D demonstrations and render them as short video clips.
-**Instructors must look and move like real people**, not cartoons. 3D suits a generator well: every clip can start and end in an exactly matching
-position, with the same lighting and camera, so clips join cleanly. It also
-makes it practical to offer different instructors, body types, camera angles,
-and modifications.
+**Instructors must look and move like real people**, not cartoons. 3D suits a
+generator well: every clip can start and end in an exactly matching position,
+with the same lighting and camera, so clips join cleanly. It also makes it
+practical to offer different instructors, body types, camera angles, and
+modifications.
 
 Proposed pipeline:
 
@@ -226,10 +227,11 @@ Proposed pipeline:
    timing before a clip is used.
 5. **Export:** render each clip in sizes suited to phones and larger screens.
 
-The 3D tool is not final. A first test with
+The 3D tool is not final. The leading option is
 [Bloodshot](https://github.com/anomalyco/bloodshot), which is written in Blood,
-worked from start to finish but looked stylised. [Blender](https://www.blender.org/)
-is the fallback. See [Realistic video](docs/agents/realistic-video.md) for what
+with a body from [Anny](https://github.com/naver/anny). Test stills of a realistic
+instructor in Warrior II looked promising. [Blender](https://www.blender.org/) is
+the fallback. See [Realistic video](docs/agents/realistic-video.md) for what
 we learned.
 
 Convincing human movement, skin, clothing, and floor contact are hard, and
@@ -321,7 +323,10 @@ source today. Choose one before accepting outside contributions. Options:
 
 ## Open questions
 
-- Can 3D instructors look natural enough, or do we need more motion capture or
+See [Research, recommendations, and ideas](docs/research.md) for what we have
+learned so far and suggested next steps.
+
+- Can 3D instructors move naturally enough, or do we need more motion capture or
   filming?
 - Which AI voice sounds best, and do its terms allow open redistribution?
 - Which style and level should come first?
