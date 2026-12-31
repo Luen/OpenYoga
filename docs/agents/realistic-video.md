@@ -54,7 +54,9 @@ repository.
 
 An original adult built with Anny and CC0 MakeHuman skin, eyes, brows, lashes,
 and a top went through the same movement. **Stills looked like a real person at
-normal viewing distance, without using Blender.** The approach:
+normal viewing distance, without using Blender.** The scripts and setup steps are
+in [experiments/realistic-instructor](../../experiments/realistic-instructor/README.md).
+The approach:
 
 1. Build the body in Python with Anny, and smooth it with one subdivision step.
 2. Fit clothes and eyes using the MakeHuman `.mhclo` files. The leggings came

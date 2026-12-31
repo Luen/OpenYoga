@@ -7,8 +7,9 @@ product vision and roadmap.
 
 ## Current state
 
-This repository contains documentation only. There is no app, build, test suite,
-or CI yet. Check that a path or command exists before relying on it, and never
+This repository contains documentation and one
+[3D instructor experiment](experiments/realistic-instructor/README.md). There is
+no app, app build, test suite, or CI yet. Check that a path or command exists before relying on it, and never
 describe planned work as finished.
 
 ## Find the right guide

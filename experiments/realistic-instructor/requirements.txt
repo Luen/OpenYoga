@@ -1,0 +1,5 @@
+anny @ git+https://github.com/naver/anny.git@8f35dc2df1c4062fd2fae86734f9705de50c0c2b
+numpy==2.6.0
+pillow==13.0.0
+scipy==1.18.1
+torch==2.16.0

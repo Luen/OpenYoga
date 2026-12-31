@@ -45,7 +45,9 @@ source code, and issue trackers.
 [Anny](https://github.com/naver/anny) with CC0 MakeHuman skin worked best, and
 did not need Blender. See [Human models](agents/human-models.md) for every model
 considered, and [Realistic video](agents/realistic-video.md) for both tests, the
-method, and the problems we solved.
+method, and the problems we solved. You can
+[rebuild the realistic test](../experiments/realistic-instructor/README.md)
+yourself.
 
 The most important licence finding: **a pack labelled CC0 can contain files that
 say otherwise.** Several MakeHuman hair and skin files said AGPL3 or CC BY. We

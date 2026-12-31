@@ -124,6 +124,7 @@ platforms/web/        Browser shell and media player
 content/              Poses, transitions, templates, cues, and licences
 site/                 Static public website
 docs/                 Design decisions and contributor guides
+experiments/          Technical tests that are not part of the app
 ```
 
 The first versions need no backend. Generation runs on the device, and media
