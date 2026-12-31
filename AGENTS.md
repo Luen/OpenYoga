@@ -29,10 +29,7 @@ describe planned work as finished.
 
 1. **Make people look realistic.** Instructors must look and move like real
    people. Stylised or cartoon figures are for technical tests only.
-2. **Keep work original.** Down Dog is a reference for general features. Never
-   copy, extract, or closely imitate its code, branding, artwork, screen
-   designs, text, media, instructors, or sequence data. Do not decompile or
-   scrape its apps.
+2. **Keep work original.** Down Dog is a reference for general features.
 3. **Use Blood.** The maintainer accepts its pre-alpha risks. Do not switch
    stack unless the maintainer asks.
 4. **Stay current.** Check for new releases regularly and upgrade when one is
