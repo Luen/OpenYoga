@@ -61,6 +61,9 @@ Follow "Making the content" in the README.
 - Ask before using a paid service, and never commit its API key.
 - Generate music and voice in advance. The app must not call an AI service
   during a practice.
+- Generate each voice cue once per voice, from the same reviewed script and cue
+  ID. Regenerate it only when the script or voice changes. Store its duration,
+  and check that every voice has a complete set of cues.
 - Save the tool, model version, prompt or script, date, and terms with each
   asset. Keep any provenance metadata or watermark.
 - Check the service's current terms before adding its output. Do not commit
@@ -81,7 +84,8 @@ Follow the proposed layout in the README when creating code.
 - **Generator:** pure Blood, with no UI, network, or storage access.
   Pass in the seed; do not read the clock or use unseeded randomness.
 - **Reproducibility:** identical settings, seed, content version, and generator
-  version must give an identical practice.
+  version must give an identical practice. Changing the voice may adjust cue
+  timing, but not the poses or their order.
 - **Content:** poses and rules are data, not hard-coded in the interface. Use stable
   IDs and do not reuse or rename a published ID.
 - **Playback:** one clock drives video, voice, captions, and timer.

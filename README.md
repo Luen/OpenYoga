@@ -35,7 +35,7 @@ Phases refer to the [roadmap](#roadmap).
 | Instruction | Full guidance or fewer cues | 2 |
 | Warm-up and cool-down | Normal or extended | 2 |
 | Pose preferences | Like, dislike, or exclude individual poses | 2 |
-| Voice | Choose a voice and how much it says | 2 |
+| Voice | One voice at first, then several to choose from | 1–2 |
 | Music | Play your own music app, use OpenYoga's free music, or turn it off | 1–2 |
 | Presets | Save favourite combinations of settings | 2 |
 
@@ -231,9 +231,20 @@ unnatural, use more motion capture, a stylised look, or filmed teachers.
 
 ### Voice
 
-Generate cues in advance and ship them as audio files. This keeps practices
-offline, consistent, and free of per-use costs. Store every script as text so
-that cues can be reviewed, captioned, translated, and regenerated.
+Generate each cue once, in advance, and ship it as an audio file. This keeps
+practices offline, consistent, and free of per-use costs. Store every script as
+text so that cues can be reviewed, captioned, and translated. Only regenerate a
+cue when its script or voice changes.
+
+Offer several voices, with a mix of tones and accents:
+
+- Start with one voice in phase 1, then aim for three or four in phase 2.
+- Record every voice from the same reviewed scripts and cue IDs, so changing
+  voice never changes the practice.
+- Cue lengths differ between voices, so store each clip's duration and fit the
+  timeline to the chosen voice.
+- Bundle one default voice and make the others optional downloads.
+- Only offer a voice when its set of cues is complete.
 
 | Option | Notes |
 |---|---|
