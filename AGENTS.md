@@ -5,7 +5,7 @@ first for the product vision and roadmap.
 
 ## Current state
 
-This repository contains documentation only. There is no Flutter project, build,
+This repository contains documentation only. There is no Blood project, build,
 test suite, or CI yet. The README's structure and features are proposals:
 check that a path or command exists before relying on it, and never describe
 planned work as finished.
@@ -13,10 +13,31 @@ planned work as finished.
 ## Project direction
 
 - Free yoga practice generator for Android, iOS, and the web.
-- Flutter and Dart are the proposed stack. Do not introduce another language or
-  framework, including Blood or Rattle, unless the maintainer asks.
+- **Blood is the chosen language.** The maintainer accepts its pre-alpha risks.
+  Do not switch to Flutter or another stack unless the maintainer asks.
+- Swift or Objective-C, Kotlin or Java, C, and JavaScript are allowed only in
+  thin platform code that Blood cannot handle.
 - Build for the current roadmap phase. Do not add later-phase features early.
 - No backend, account, or analytics unless explicitly requested.
+
+## Working with Blood
+
+Blood is new and changes quickly, so do not rely on memory for its syntax or
+APIs.
+
+- Use the compiler version pinned in `workspace.blood`. If none is pinned yet,
+  pin one when scaffolding.
+- Read `blood guide`, `blood guide <topic>`, and `blood guide traps` for the
+  installed version. The
+  [official repository](https://github.com/anomalyco/blood) is the reference;
+  check docs at the matching release tag.
+- Run `blood pkg search <query>` before writing a reusable helper.
+- Limit each package's access with `caps`. The generator should use `caps: []`.
+- Upgrade the compiler in its own pull request, never alongside a feature.
+- If you suspect a compiler bug, make a small reproduction and tell the
+  maintainer. Do not post upstream without permission.
+- Do not claim that Blood supports something until you have compiled and run it
+  on the target platform.
 
 ## Hard rules
 
@@ -37,13 +58,15 @@ planned work as finished.
 
 Follow the proposed layout in the README when creating code.
 
-- **Generator:** pure Dart, with no Flutter, network, or storage dependencies.
+- **Generator:** pure Blood, with no UI, network, or storage access.
   Pass in the seed; do not read the clock or use unseeded randomness.
 - **Reproducibility:** identical settings, seed, content version, and generator
   version must give an identical practice.
-- **Content:** poses and rules are data, not hard-coded in widgets. Use stable
+- **Content:** poses and rules are data, not hard-coded in the interface. Use stable
   IDs and do not reuse or rename a published ID.
 - **Playback:** one clock drives video, voice, captions, and timer.
+- **Media:** use native players (AVPlayer, Media3, and HTML video) behind one
+  shared interface. Do not write a video decoder.
 - **Failure:** if no valid practice exists, return a clear reason. Never
   silently break a sequencing rule.
 - **Platforms:** keep platform-specific code behind small interfaces, and
@@ -51,8 +74,8 @@ Follow the proposed layout in the README when creating code.
 
 ## Testing
 
-Once code exists, add tests with each behaviour change. Generator tests should
-cover many seeds and check:
+Once code exists, add tests with each behaviour change. Use Blood's
+property tests to cover many generator seeds and check:
 
 - every transition is allowed;
 - left and right sides are balanced where required;
@@ -64,21 +87,21 @@ cover many seeds and check:
 Test pause, resume, skip, and seek for playback changes. Test semantics, text
 scaling, and keyboard use for UI changes.
 
-After the Flutter project is created, run these from the relevant package:
+After the Blood workspace is created, run these from its root:
 
 ```sh
-dart format .
-flutter analyze
-flutter test
+blood check
+blood test
 ```
 
-For pure Dart packages, use `dart analyze` and `dart test`. Update this section
-with exact commands when the project is scaffolded.
+Also build and run each affected platform. Passing `blood test` does not show
+that the Android, iOS, or web app works. Update this section with exact
+platform commands when the project is scaffolded.
 
 ## Working style
 
 - Keep changes small and focused. Explain any new dependency.
-- Put user-facing text in localisation files, not directly in widgets.
+- Put user-facing text in localisation files, not directly in interface code.
 - Update the docs when behaviour, structure, or commands change.
 - Work on a branch and open a pull request; do not push to `main`.
 - In the pull request, say what changed, how it was tested, and what was not

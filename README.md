@@ -70,29 +70,55 @@ ship without review by a suitably qualified professional.
 
 ## Technology
 
-**Proposed choice: [Flutter](https://flutter.dev/).** One Dart codebase can
-target Android, iOS, and the web, with an established ecosystem for video,
-audio, downloads, and casting.
+**Chosen language: [Blood](https://github.com/anomalyco/blood).** It compiles
+to native code and WebAssembly, and its UI library has hosts for Android, iOS,
+and the browser. That lets one codebase hold the generator, app logic, and most
+of the interface.
 
-| Option | Fit for OpenYoga (checked December 2026) |
-|---|---|
-| **Flutter** | Stable support for all three platforms. **Recommended.** |
-| **[Blood](https://github.com/anomalyco/blood)** | Has early Android, iOS, and web UI packages, but describes itself as early pre-alpha with no backward compatibility before 1.0. Interesting for an experiment; too risky as the foundation. |
-| **[Rattle](https://github.com/anthropics/rattle)** | A research preview that is unmaintained, only supports x86-64 Linux, and advises against production use. Not suitable for this app. |
+Blood is early pre-alpha and promises no backward compatibility before 1.0. We
+accept that risk because we expect the language to last and want to grow with
+it. In practice, that means we:
 
-Keeping the generator and content format separate from the UI makes it easier
-to revisit this choice later.
+- pin the exact compiler version and upgrade in separate pull requests;
+- expect breaking changes, missing features, and compiler bugs;
+- keep platform code thin, and keep content in plain data files that would
+  survive a change of language;
+- report problems upstream, with small reproductions.
 
-Flutter's web output suits the practice app better than search-friendly
-content pages. The website could therefore have two parts: a small static site
-for the landing page, pose library, and docs, and the Flutter app itself.
+### What Blood covers, and what we need to add
+
+Checked against Blood v0.0.28 in December 2026:
+
+| Area | Situation | Plan |
+|---|---|---|
+| Generator and app logic | General-purpose language with built-in property testing | Write in Blood |
+| Interface | UI hosts for Android (API 28+), iOS (17.4+), and web | Share Blood UI; add small native app shells |
+| Video | No video playback package found | Use AVPlayer on iOS, Media3 on Android, and HTML video on the web |
+| Voice and music | The audio package focuses on processing; no mobile or web playback found | Use each platform's audio player |
+| Casting and health | No packages found | Add native integrations in phase 3 |
+
+Media is the biggest technical risk, so test it first. If joined clips cannot
+play smoothly beneath a Blood interface on all three platforms, revisit the
+design before building more.
+
+### Alternatives considered
+
+- **[Flutter](https://flutter.dev/):** more mature, with established media
+  plugins. It is the fallback if the phase 0 prototype fails.
+- **[Rattle](https://github.com/anthropics/rattle):** an unmaintained research
+  preview that only supports x86-64 Linux, so it cannot target phones or
+  browsers.
 
 ### Proposed structure
 
 ```text
-app/                  Flutter app: Android, iOS, and web
-packages/generator/   Pure Dart practice generator, with no Flutter dependency
+workspace.blood       Workspace members and pinned compiler version
+packages/generator/   Practice generator, with no UI or platform access
 packages/content/     Content models, loading, and validation
+packages/app/         Shared Blood interface and app logic
+platforms/android/    Android shell and media player
+platforms/ios/        iOS shell and media player
+platforms/web/        Browser shell and media player
 content/              Poses, transitions, templates, cues, and licences
 site/                 Static public website
 docs/                 Design decisions and contributor guides
@@ -136,15 +162,17 @@ review: { status: draft }
 
 The generator outputs a timeline of poses, transitions, cues, captions, and
 media. A single clock drives everything, so pausing or skipping cannot leave
-voice, video, and captions out of step. The hardest early question is whether
-short clips can be joined smoothly on all three platforms, so prototype it
-before filming a library.
+voice, video, and captions out of step. Each platform's media player follows
+that clock through the same small interface.
 
 ## Roadmap
 
+0. **Test the foundation.** A Blood app on Android, iOS, and the web that plays
+   three placeholder clips in a row with voice, captions, and pause.
+   *Done when it runs on a real Android phone, a real iPhone, and current
+   desktop browsers, with no visible gap between clips.*
 1. **Prove it.** One style, one level, a small reviewed pose set, and basic
-   playback on Android, iOS, and the web. Use placeholder media to test clip
-   joining first.
+   playback on all three platforms.
    *Done when someone can generate and complete a 10-minute practice on each
    platform.*
 2. **Make it a daily app.** More styles and levels, pace, pose preferences,
