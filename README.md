@@ -80,7 +80,8 @@ Blood is early pre-alpha and promises no backward compatibility before 1.0. We
 accept that risk because we expect the language to last and want to grow with
 it. In practice, that means we:
 
-- pin the exact compiler version and upgrade in separate pull requests;
+- pin the exact compiler version, check regularly for releases, and upgrade in
+  separate pull requests;
 - expect breaking changes, missing features, and compiler bugs;
 - keep platform code thin, and keep content in plain data files that would
   survive a change of language;
@@ -205,29 +206,35 @@ direct connection only with written permission from the service.
 
 ### Video
 
-Create realistic 3D demonstrations and render them as short video clips. This
-suits a generator well: every clip can start and end in an exactly matching
+Create realistic 3D demonstrations and render them as short video clips.
+**Instructors must look and move like real people**, not cartoons. 3D suits a generator well: every clip can start and end in an exactly matching
 position, with the same lighting and camera, so clips join cleanly. It also
 makes it practical to offer different instructors, body types, camera angles,
 and modifications.
 
 Proposed pipeline:
 
-1. **Character:** design original instructors in
-   [Blender](https://www.blender.org/). [MPFB](https://extensions.blender.org/add-ons/mpfb/)
-   is a possible starting point; its bundled assets are CC0.
+1. **Character:** design original, realistic instructors from an openly licensed
+   base. MakeHuman's CC0 bodies and skins are the first choice. See
+   [Human models](docs/agents/human-models.md).
 2. **Movement:** begin with key poses, then animate the transitions. Use motion
    capture from a consenting yoga teacher where hand animation looks wrong.
-3. **Claude's role:** write and run Blender scripts for scenes, cameras, poses,
+3. **Claude's role:** write and run scripts for scenes, cameras, poses,
    batch rendering, and checks for errors such as feet sliding or limbs
    intersecting.
 4. **Review:** a qualified teacher checks alignment, weight, breathing, and
    timing before a clip is used.
 5. **Export:** render each clip in sizes suited to phones and larger screens.
 
+The 3D tool is not final. A first test with
+[Bloodshot](https://github.com/anomalyco/bloodshot), which is written in Blood,
+worked from start to finish but looked stylised. [Blender](https://www.blender.org/)
+is the fallback. See [Realistic video](docs/agents/realistic-video.md) for what
+we learned.
+
 Convincing human movement, skin, clothing, and floor contact are hard, and
 Claude may not reach that quality alone. Test one short flow first. If it looks
-unnatural, use more motion capture, a stylised look, or filmed teachers.
+unnatural, use more motion capture or filmed teachers.
 
 ### Voice
 
