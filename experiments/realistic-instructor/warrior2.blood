@@ -13,7 +13,7 @@ pub struct Pose { pub turns: Vec<Rot>, pub at: Vec<V3> }
 
 pub struct Motion { pub poses: Vec<Pose>, pub knee_degrees: f64, pub ankle_drift: f64 }
 
-priv fn ease(t: f64) -> f64 {
+pub fn ease(t: f64) -> f64 {
     let x = std.f64.clamp(t, 0.0, 1.0)
     x * x * x * (x * (6.0 * x - 15.0) + 10.0)
 }

@@ -42,6 +42,7 @@ pub fn Fit.top(f: Fit, p: V3) -> f64 {
 /// where it is 1 it keeps its own smooth shape, 6 mm further out.
 priv fn wrap(cloth: Mesh, skin: Mesh, loose: V3 -> f64) -> Mesh {
     let normals = skin.normals()
+    let own = cloth.normals()
     let out = Mesh { bones: cloth.bones, faces: cloth.faces.clone(), uvs: cloth.uvs.clone() }
     for i in 0..cloth.points.len() {
         let p = cloth.points[i]
@@ -72,7 +73,8 @@ priv fn wrap(cloth: Mesh, skin: Mesh, loose: V3 -> f64) -> Mesh {
         }
         let n = way.unit()
         let off = p.sub(spot.mul(1.0 / total)).dot(n)
-        out.points.push(p.add(n.mul((0.003 - off) * (1.0 - loose(p)) + 0.006 * loose(p))))
+        // The skin's direction jumps in hollows, so loose cloth uses its own.
+        out.points.push(p.add(n.mul((0.003 - off) * (1.0 - loose(p)))).add(own[i].mul(0.006 * loose(p))))
         for w in 0..cloth.bones {
             let sum: f64 = 0.0
             for (k, share) in near { sum += skin.weight(k, w) * share }
@@ -87,10 +89,11 @@ pub struct Outfit { pub top: Mesh, pub leggings: Mesh }
 pub fn Outfit.make(b: Body, f: Fit) -> Outfit {
     let legs = b.tights.smooth()
     let cloth = legs.smooth()
-    // Close at the shoulders and looser below the chest.
-    let chest = f.shoulder.y - 0.03
+    // Close at the shoulders, and hanging from above the chest. A change lower
+    // down, where the body curves most, leaves a ridge in the cloth.
+    let strap = f.shoulder.y + 0.035
     let rough = cloth.part(cloth.faces.filter { face => f.top(cloth.points[face.at[0]]) > -0.03 })
-    let top = wrap(rough, b.skin.smooth(), { p => std.f64.clamp((chest - p.y) / 0.09, 0.0, 1.0) })
+    let top = wrap(rough, b.skin.smooth(), { p => ease((strap - p.y) / 0.10) })
     Outfit {
         leggings: legs.cut(legs.points.map { p => f.legs(p) })
         top: top.cut(top.points.map { p => f.top(p) })
