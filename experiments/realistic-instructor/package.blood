@@ -6,6 +6,7 @@ Package {
     caps: [.Env, .Fs, .Process, .Stdio]
     deps: [
         Dep { name: "image", source: .Blood, caps: [] }
+        Dep { name: "noise", source: .Blood }
         Dep { name: "zip", source: .Blood, caps: [] }
     ]
     unloaded: ["film/**"]

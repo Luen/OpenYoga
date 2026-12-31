@@ -7,7 +7,7 @@ namespace instructor
 
 /// An adult woman.
 const SHAPE: Shape = Shape { age: 0.74, muscle: 0.62, weight: 0.44, height: 0.52, proportions: 0.72 }
-const SKIN: str = "skins01/skins/onlytheghosts_middle_aged_eurasian_female/middleage_eurasian_female_diffuse.png"
+const SKIN_PIXELS: u64 = 4096
 
 /// Small changes that give her own face, and a calm, slight smile.
 priv fn face() -> Vec<Target> {
@@ -57,7 +57,8 @@ pub fn build(assets: str, out: str) needs { std.sys.Fs, std.sys.Stdio } fails { 
     write_mesh(out, "eyes.bin", eyeballs(body)?, [])?
     let eye = image.png_encode(eye_image()) catch { _ => fail BadAsset { what: "cannot encode the eye image" } }
     write(out, "eye.png", eye, "painted iris")?
-    write(out, "skin.png", read(assets, SKIN)?, "copied")?
+    let painted = image.png_encode(skin_image(body, skin, SKIN_PIXELS)?) catch { _ => fail BadAsset { what: "cannot encode the skin image" } }
+    write(out, "skin.png", painted, "painted skin")?
 
     let motion = warrior2(body)?
     if std.f64.abs(motion.knee_degrees - FRONT_KNEE) > 0.1 { fail BadAsset { what: "the front knee misses its target angle" } }

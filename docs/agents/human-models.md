@@ -16,8 +16,8 @@ licence at its source again before adding any files.
 1. Shape an original adult from MakeHuman's CC0 data with our Blood code. See
    [the test results](realistic-video.md#test-2-realistic-figure).
 2. Replace borrowed parts with our own as soon as ours look as real. Clothes,
-   eyes, brows, lashes, and hair are done. The skin texture is next, then the
-   body shape, which is the hardest.
+   skin, eyes, brows, lashes, and hair are done. Only the body shape, skeleton,
+   and bone weights are left, and they are the hardest.
 3. Try MHR if shoulders, hips, or knees bend badly in deep poses.
 4. Use Rocketbox only to test the import and animation pipeline.
 

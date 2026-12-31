@@ -53,7 +53,7 @@ repository.
 ### Test 2: realistic figure
 
 An adult shaped from CC0 MakeHuman body data went through the same movement. Her
-clothes, eyes, brows, lashes, and hair are our own. **She looked like a real
+skin, clothes, eyes, brows, lashes, and hair are our own. **She looked like a real
 person at normal viewing distance, without using Blender.** The code and setup steps are
 in [experiments/realistic-instructor](../../experiments/realistic-instructor/README.md).
 The approach:
@@ -76,6 +76,8 @@ Problems worth avoiding:
   shading (`HairPigment`) was also slow. Strands baked into a normal mesh with an
   ordinary material were much faster: about 2.8 seconds per 1280×720 frame at 16
   samples per pixel. This suits tied-back hair only.
+- **Seams in painted skin:** colour each pixel from its position on the body, not
+  its position in the image. Marks then cross texture seams cleanly.
 - **Scrambled skin:** pass MakeHuman texture coordinates through unchanged. Do
   not flip them vertically.
 - **Blank eyes:** remove the body's plain eyeballs, which have no iris.

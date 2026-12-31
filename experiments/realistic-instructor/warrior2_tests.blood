@@ -23,7 +23,9 @@ priv fn stick() -> Body {
         for i in (base + 8)..joints.len() { joints[i].parent = .Some(i - 1) }
     }
     let empty = v3(0.0, 0.0, 0.0)
-    Body { skin: Mesh { bones: 0 }, joints: move joints, tights: Mesh { bones: 0 }, eyes: [(empty, 0.01), (empty, 0.01)], lash_lines: [] }
+    Body { skin: Mesh { bones: 0 }, joints: move joints, tights: Mesh { bones: 0 }, eyes: [(empty, 0.01), (empty, 0.01)], lash_lines: []
+        marks: Marks { lip_top: empty, lip_middle: empty, lip_bottom: empty, mouth_corner: empty, nose: empty, cheek: empty, ear: empty }
+    }
 }
 
 test "her front knee reaches its target and her feet stay still" {

@@ -42,8 +42,8 @@ source code, and issue trackers.
 
 ### Realistic people
 
-CC0 MakeHuman body data and skin, read by our own Blood code, worked best and did
-not need Blender. Clothes, eyes, brows, lashes, and hair are our own. See
+CC0 MakeHuman body data, read by our own Blood code, worked best and did not need
+Blender. Skin, clothes, eyes, brows, lashes, and hair are our own. See
 [Human models](agents/human-models.md) for every model considered, and [Realistic video](agents/realistic-video.md) for both tests, the
 method, and the problems we solved. You can
 [rebuild the realistic test](../experiments/realistic-instructor/README.md)
@@ -51,9 +51,8 @@ yourself.
 
 The most important licence finding: **a pack labelled CC0 can contain files that
 say otherwise.** Several MakeHuman hair and skin files said AGPL3 or CC BY. We
-left those out and generated the hair ourselves. The skin file we used has no
-licence text of its own, so we rely on its pack's CC0 listing. Ask MakeHuman to
-confirm it before release.
+left those out and generated the hair ourselves. Our first skin had no licence
+text of its own, so we replaced it with one we painted in code.
 
 ### Music and voice
 
