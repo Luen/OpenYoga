@@ -25,8 +25,8 @@ blood run --release -- build assets out
 
 `fetch` downloads about 11 MB,
 checks every file against `assets.sha256`, and keeps them in `assets`. The build takes
-a few seconds, and stops if the front knee misses its 101° target or the feet
-slide.
+a few seconds, and stops if the front knee holds more than 1.5° from its 101°
+target or the feet slide.
 
 Then set `BLOODSHOT` to your Bloodshot source folder and render:
 
@@ -54,7 +54,7 @@ For a close-up of the face, create an empty file at
 | `eyes.blood` | Our own eyeballs and painted iris |
 | `skin.blood` | Our own skin: tone, blush, freckles, lips, and nails |
 | `hair.blood` | Our own hair, eyebrows, and eyelashes |
-| `warrior2.blood` | Movement and timing |
+| `warrior2.blood` | Movement, breathing, and timing |
 | `mesh.blood`, `linear.blood` | Smoothing, cutting, file output, and maths |
 | `fetch.blood`, `assets.sha256` | Download the assets and check they have not changed |
 | `film/openyoga_instructor.blood` | Scene, materials, lights, and camera. Built by Bloodshot, not by this package |

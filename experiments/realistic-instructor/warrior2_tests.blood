@@ -5,6 +5,7 @@ priv fn hang(name: str, x: f64, y: f64, z: f64) -> Joint { Joint { name: name.cl
 /// A stick figure with only the joints the movement uses.
 priv fn stick() -> Body {
     let joints: Vec<Joint> = [Joint { name: "root", parent: .None, head: v3(0.0, 0.95, 0.0) }]
+    for name in ["spine05", "spine04", "spine03", "spine02", "spine01"] { joints.push(hang(name, 0.0, 1.2, 0.0)) }
     for name in ["neck01", "neck02", "neck03", "head", "eye.L", "eye.R"] { joints.push(hang(name, 0.0, 1.5, 0.0)) }
     for tag in ["L", "R"] {
         let side = if tag == "L" { 1.0 } else { -1.0 }
@@ -28,18 +29,47 @@ priv fn stick() -> Body {
     }
 }
 
-test "her front knee reaches its target and her feet stay still" {
+test "her front knee holds near its target and her feet stay still" {
     let m = warrior2(stick())?
     assert m.poses.len() == FRAMES
-    assert std.f64.abs(m.knee_degrees - FRONT_KNEE) < 0.1
+    assert m.knee_low > FRONT_KNEE - KNEE_SPARE && m.knee_high < FRONT_KNEE + KNEE_SPARE
     assert m.ankle_drift < 1.0e-9
 }
 
-test "she ends where she started" {
+test "the movement loops and never jumps" {
     let m = warrior2(stick())?
-    for i in 0..m.poses[0].at.len() {
-        assert m.poses[0].at[i].sub(m.poses[FRAMES - 1].at[i]).size() < 1.0e-9
+    let most: f64 = 0.0
+    for f in 0..FRAMES {
+        let next = (f + 1) % FRAMES
+        for i in 0..m.poses[f].at.len() { most = std.f64.max(most, m.poses[f].at[i].sub(m.poses[next].at[i]).size()) }
+        // Her last frame must lead into her first as gently as any other.
+        if next == 0 { for i in 0..m.poses[f].at.len() { assert m.poses[f].at[i].sub(m.poses[0].at[i]).size() < 0.002 } }
     }
+    assert most < 0.040
+}
+
+test "her breath is smooth, full, and slower going out" {
+    let longest: f64 = 0.0
+    let rising: u64 = 0
+    for i in 0..400 {
+        let now = breath(i.to_f64() * 0.01)
+        let next = breath((i + 1).to_f64() * 0.01)
+        assert now >= 0.0 && now <= 1.0
+        longest = std.f64.max(longest, std.f64.abs(next - now))
+        if next > now { rising += 1 }
+    }
+    assert longest < 0.012
+    assert rising > 150 && rising < 185
+    assert std.f64.abs(breath(0.0) - breath(8.0)) < 1.0e-9
+}
+
+test "her chest deepens as she breathes in" {
+    let b = stick()
+    let m = warrior2(b)?
+    let chest = b.joint("spine02")?
+    // Frame 30 is the bottom of a breath and frame 80 is near the top.
+    assert m.poses[80].turns[chest].z.size() > m.poses[30].turns[chest].z.size() + 0.03
+    assert std.f64.abs(m.poses[80].turns[b.joint("head")?].z.size() - 1.0) < 1.0e-9
 }
 
 test "her arms are level in the full pose" {
