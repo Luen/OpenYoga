@@ -181,6 +181,27 @@ priv fn add_uv(mut uvs: Vec<Uv>, mut ids: Map<(i64, i64), u64>, uv: Uv) -> u64 {
     uvs.len() - 1
 }
 
+/// The largest connected piece, without any loose scraps.
+pub fn Mesh.largest(m: Mesh) -> Mesh {
+    let group: Vec<u64> = []
+    for i in 0..m.points.len() { group.push(i) }
+    // Give joined points the lowest number among them, until nothing changes.
+    let changed = true
+    while changed {
+        changed = false
+        for f in m.faces {
+            let low = group[f.at[0]]
+            for k in 0..f.corners { low = std.num.min(low, group[f.at[k]]) }
+            for k in 0..f.corners { if group[f.at[k]] != low { group[f.at[k]] = low; changed = true } }
+        }
+    }
+    let size: Vec<u64> = Vec.filled(m.points.len(), 0)
+    for f in m.faces { size[group[f.at[0]]] += 1 }
+    let best: u64 = 0
+    for i in 0..size.len() { if size[i] > size[best] { best = i } }
+    m.part(m.faces.filter { f => group[f.at[0]] == best })
+}
+
 /// Smooth direction at every point, weighted by the area of its faces.
 pub fn Mesh.normals(m: Mesh) -> Vec<V3> {
     let out: Vec<V3> = Vec.filled(m.points.len(), v3(0.0, 0.0, 0.0))

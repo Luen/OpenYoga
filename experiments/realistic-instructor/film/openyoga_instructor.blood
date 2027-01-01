@@ -151,7 +151,7 @@ priv fn strands(mut g: bloodshot.Geometry3D, name: str) -> bloodshot.MeshId need
 }
 
 pub struct Room {
-    priv body: Part, priv top: Garment, priv legs: Part, priv eyes: Part, priv lashes: Part
+    priv body: Part, priv top: Garment, priv legs: Garment, priv eyes: Part, priv lashes: Part
     priv hair: bloodshot.MeshId, priv brows: bloodshot.MeshId, priv motion: Motion
     priv skin_map: bloodshot.Map3D, priv eye_map: bloodshot.Map3D
     priv mat: bloodshot.MeshId, priv sweep: bloodshot.MeshId, priv card: bloodshot.MeshId
@@ -177,7 +177,7 @@ impl bloodshot.Painter for Room {
             let white = v(1.0, 1.0, 1.0)
             show(mut stage, r.body, t, bloodshot.Material3D { albedo: white, albedo_map: r.skin_map, roughness: 0.46, base_ior: 1.4, subsurface_radius: v(0.0024, 0.0010, 0.0006) })
             stage.scene3d.dynamic_instance(r.top.mesh, r.top.drape, t, bloodshot.Transform3D {}, bloodshot.Material3D { albedo: bloodshot.V3.srgb(206u8, 104u8, 76u8), roughness: 0.82 })
-            show(mut stage, r.legs, t, bloodshot.Material3D { albedo: bloodshot.V3.srgb(38u8, 78u8, 84u8), roughness: 0.74 })
+            stage.scene3d.dynamic_instance(r.legs.mesh, r.legs.drape, t, bloodshot.Transform3D {}, bloodshot.Material3D { albedo: bloodshot.V3.srgb(38u8, 78u8, 84u8), roughness: 0.74 })
             show(mut stage, r.eyes, t, bloodshot.Material3D { albedo: white, albedo_map: r.eye_map, roughness: 0.08 })
             let j = r.motion.head
             let bind = v(m[j*3], m[j*3+1], m[j*3+2])
@@ -204,7 +204,7 @@ priv fn film(close: bool) -> bloodshot.Scene<Room> needs { std.sys.Fs } fails { 
     let motion = Motion { joints, frames, head: word(b, 2).to_u64(), m: move m }
     let g = bloodshot.Geometry3D {}
     let room = Room {
-        body: shifting(mut g, "body.bin", "body_blink.bin", motion)?, top: garment(mut g, "top.bin")?, legs: part(mut g, "leggings.bin", motion)?
+        body: shifting(mut g, "body.bin", "body_blink.bin", motion)?, top: garment(mut g, "top.bin")?, legs: garment(mut g, "leggings.bin")?
         eyes: part(mut g, "eyes.bin", motion)?, lashes: shifting(mut g, "lashes.bin", "lashes_blink.bin", motion)?
         hair: strands(mut g, "hairmesh.bin")?, brows: strands(mut g, "brows.bin")?, motion: motion.clone()
         skin_map: g.encoded_image(load("skin.png")?)?, eye_map: g.encoded_image(load("eye.png")?)?

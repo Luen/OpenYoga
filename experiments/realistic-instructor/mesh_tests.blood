@@ -52,3 +52,14 @@ test "an encoded mesh has the length the film expects" {
     assert corners == 36
     assert b.len() == (2 + points * 11 + corners + points * 16) * 4
 }
+
+test "loose scraps are dropped" {
+    let m = cube()
+    let whole = m.faces.len()
+    let first = m.points.len()
+    for x in [5.0f64, 6.0f64, 5.0f64] { m.points.push(v3(x, x * 0.5, 0.0)) }
+    for _ in 0..(m.bones * 3) { m.weights.push(0.0) }
+    m.faces.push(Face { corners: 3, at: [first, first + 1, first + 2, 0], uv: [0u64; 4] })
+    let kept = m.largest()
+    assert kept.faces.len() == whole && kept.points.len() == first
+}
