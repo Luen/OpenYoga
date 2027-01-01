@@ -51,10 +51,11 @@ For a close-up of the face, create an empty file at
 | `main.blood` | Commands, body shape, and face. Start here to change how she looks |
 | `body.blood` | Body, skeleton, and bone weights. The only file that knows about MakeHuman |
 | `clothes.blood` | Our own tank top and leggings |
+| `cloth.blood` | How the top hangs and folds as she moves |
 | `eyes.blood` | Our own eyeballs and painted iris |
 | `skin.blood` | Our own skin: tone, blush, freckles, lips, and nails |
 | `hair.blood` | Our own hair, eyebrows, and eyelashes |
-| `warrior2.blood` | Movement, breathing, and timing |
+| `warrior2.blood` | Movement, breathing, blinking, and timing |
 | `mesh.blood`, `linear.blood` | Smoothing, cutting, file output, and maths |
 | `fetch.blood`, `assets.sha256` | Download the assets and check they have not changed |
 | `film/openyoga_instructor.blood` | Scene, materials, lights, and camera. Built by Bloodshot, not by this package |
@@ -79,7 +80,7 @@ Downloaded on 31 December 2026.
 | Item | Creator | Source | Licence | Changes |
 |---|---|---|---|---|
 | Base mesh, skeleton, bone weights, and body shapes | MakeHuman | [MPFB](https://github.com/makehumancommunity/mpfb2) v2.0.18, commit `d0a32e5` | CC0 (its code is GPLv3, and we use none of it) | Combined into one body, chest detail removed, smoothed |
-| Expression shapes `faceunits01` | MakeHuman community | [Pack](https://files.makehumancommunity.org/functional/faceunits01.zip) | Listed as CC0 | Mixed into a slight smile |
+| Expression shapes `faceunits01` | MakeHuman community | [Pack](https://files.makehumancommunity.org/functional/faceunits01.zip) | Listed as CC0 | Mixed into a slight smile, and used to shut her eyes |
 
 The way body shapes are combined, and the table that closes the chest surface in
 `body.blood`, follow [Anny](https://github.com/naver/anny) by NAVER, commit

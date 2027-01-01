@@ -251,7 +251,7 @@ pub fn skin_image(b: Body, skin: Mesh, pixels: u64) -> image.Image fails { BadAs
 
     let lids: Vec<V3> = []
     for i in 0..b.lash_lines.len() {
-        let line = lid_edge(b.lash_lines[i], b.eyes[i / 2].0)
+        let line = lid_edge(b.lash_lines[i], b.eyes[i / 2].0).map { k => b.lash_lines[i][k] }
         for k in 1..line.len() { for t in 0..6 { lids.push(line[k - 1].lerp(line[k], t.to_f64() / 5.0)) } }
     }
     let zones: Vec<Zone> = Vec.with_capacity(skin.points.len())

@@ -31,6 +31,18 @@ pub fn breath(t: f64) -> f64 {
     let u = turn - std.f64.floor(turn)
     if u < 0.42 { 0.5 - 0.5 * std.f64.cos(std.f64.PI * u / 0.42) } else { 0.5 + 0.5 * std.f64.cos(std.f64.PI * (u - 0.42) / 0.58) }
 }
+/// How far her eyes are shut after `t` seconds, from 0 to 1. People often blink
+/// as they look somewhere new, so she does too.
+pub fn blink(t: f64) -> f64 {
+    let most: f64 = 0.0
+    for start in [0.50f64, 2.20f64, 6.05f64] {
+        let x = t - start
+        if x < 0.0 || x > 0.34 { continue }
+        // Lids close in a tenth of a second and open more slowly.
+        most = std.f64.max(most, if x < 0.12 { ease(x / 0.10) } else { 1.0 - ease((x - 0.12) / 0.22) })
+    }
+    most
+}
 /// Small shifts of weight between her feet, in metres. They repeat every 8 s.
 priv fn sway(t: f64) -> V3 {
     let w = 2.0 * std.f64.PI * t / 8.0
@@ -124,8 +136,8 @@ pub fn warrior2(b: Body) -> Motion fails { BadAsset } {
         // Her arms float on the breath, and her hands follow her arms.
         let lift = -70.0 + 70.0 * depth(t - 0.05) + 1.2 * air
         let hand = -70.0 + 70.0 * depth(t - 0.15) + 1.2 * breath(t - 0.15)
-        arm(b, left, lift, hand, k, air, mut turns)?
-        arm(b, right, lift, hand, k, air, mut turns)?
+        arm(b, left, lift, hand, k, air, { n => depth(t - 0.12 - 0.03 * n.to_f64()) }, mut turns)?
+        arm(b, right, lift, hand, k, air, { n => depth(t - 0.12 - 0.03 * n.to_f64()) }, mut turns)?
 
         // Her eyes lead, her head follows, and her neck shares the turn.
         let look = HEAD_TURN * depth(t - 0.04)
@@ -195,7 +207,7 @@ priv fn reach_to(s: Side, angle: f64, k: f64) -> Rot {
 }
 
 /// Raise the arm to `angle` and the hand to `hand`, in degrees, palm down.
-priv fn arm(b: Body, s: Side, angle: f64, hand: f64, k: f64, air: f64, mut turns: Vec<Rot>) fails { BadAsset } {
+priv fn arm(b: Body, s: Side, angle: f64, hand: f64, k: f64, air: f64, reach: u64 -> f64, mut turns: Vec<Rot>) fails { BadAsset } {
     let goal = reach_to(s, angle, k)
     let aim = goal.x
     let fore = s.wrist.sub(s.elbow)
@@ -212,6 +224,23 @@ priv fn arm(b: Body, s: Side, angle: f64, hand: f64, k: f64, air: f64, mut turns
     turns[b.joint("lowerarm01.${s.tag}")?] = straight.mix(palm_down, 0.35)
     turns[b.joint("lowerarm02.${s.tag}")?] = straight.mix(palm_down, 0.8)
     turn_all(b, s.tag, ["wrist", "finger", "metacarpal"], hand_turn, mut turns)
+    // Her fingers curl softly at rest, and lengthen as her arms rise. Each one
+    // moves a little after the finger beside it.
+    for finger in 1..=5 {
+        let late = reach(finger)
+        let soft = 1.0 - 0.80 * late + 0.10 * air
+        let bends: [f64; 3] = if finger == 1 { [3.0, 5.0, 7.0] } else { [8.0, 13.0, 8.0] }
+        let more = 0.80 + 0.12 * finger.to_f64()
+        let total: f64 = 0.0
+        for part in 1..=3 {
+            let bone = b.joint("finger$finger-$part.${s.tag}")?
+            let root = b.joint("finger$finger-1.${s.tag}")?
+            let tip = b.joint("finger$finger-3.${s.tag}")?
+            let along = b.joints[tip].head.sub(b.joints[root].head).unit()
+            total += bends[part - 1] * soft * more
+            turns[bone] = hand_turn.then(Rot.around(along.cross(s.palm).unit(), radians(total)))
+        }
+    }
 }
 
 priv fn turn_all(b: Body, tag: str, starts: Vec<str>, r: Rot, mut turns: Vec<Rot>) {

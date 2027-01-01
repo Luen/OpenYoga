@@ -84,7 +84,8 @@ priv fn wrap(cloth: Mesh, skin: Mesh, loose: V3 -> f64) -> Mesh {
     out
 }
 
-pub struct Outfit { pub top: Mesh, pub leggings: Mesh }
+/// `cage` is a coarser copy of the top, used to work out its folds.
+pub struct Outfit { pub top: Mesh, pub cage: Mesh, pub leggings: Mesh }
 
 pub fn Outfit.make(b: Body, f: Fit) -> Outfit {
     let legs = b.tights.smooth()
@@ -93,12 +94,18 @@ pub fn Outfit.make(b: Body, f: Fit) -> Outfit {
     // down, where the body curves most, leaves a ridge in the cloth.
     let strap = f.shoulder.y + 0.035
     let rough = cloth.part(cloth.faces.filter { face => f.top(cloth.points[face.at[0]]) > -0.03 })
-    let top = wrap(rough, b.skin.smooth(), { p => ease((strap - p.y) / 0.10) })
+    let skin = b.skin.smooth()
+    let top = wrap(rough, skin, { p => ease((strap - p.y) / 0.10) })
+    let coarse = legs.part(legs.faces.filter { face => f.top(legs.points[face.at[0]]) > -0.01 })
     Outfit {
         leggings: legs.cut(legs.points.map { p => f.legs(p) })
         top: top.cut(top.points.map { p => f.top(p) })
+        cage: wrap(coarse, skin, { p => ease((strap - p.y) / 0.10) })
     }
 }
+
+/// How freely the top hangs at a point: held at the straps, loose at the hem.
+pub fn Fit.slack(f: Fit, p: V3) -> f64 { ease((f.shoulder.y - 0.02 - p.y) / 0.20) }
 
 /// The skin that shows: no eyeballs, and nothing well inside the clothes.
 pub fn bare_skin(b: Body, f: Fit) -> Vec<Face> fails { BadAsset } {
