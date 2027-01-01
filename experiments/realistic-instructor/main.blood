@@ -61,10 +61,10 @@ pub fn build(assets: str, out: str) needs { std.sys.Fs, std.sys.Stdio } fails { 
     write(out, "skin.png", painted, "painted skin")?
 
     let motion = warrior2(body)?
-    if std.f64.abs(motion.knee_degrees - FRONT_KNEE) > 0.1 { fail BadAsset { what: "the front knee misses its target angle" } }
+    if motion.knee_low < FRONT_KNEE - KNEE_SPARE || motion.knee_high > FRONT_KNEE + KNEE_SPARE { fail BadAsset { what: "the front knee misses its target angle" } }
     if motion.ankle_drift > 0.0001 { fail BadAsset { what: "her feet slide" } }
     write(out, "motion.bin", motion.encode(body)?.view_of(),
-        "front knee ${motion.knee_degrees} degrees, ankles move ${motion.ankle_drift * 1000.0} mm")?
+        "front knee ${motion.knee_low} to ${motion.knee_high} degrees, ankles move ${motion.ankle_drift * 1000.0} mm")?
 }
 
 pub fn main() -> u8 {

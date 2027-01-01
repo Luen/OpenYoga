@@ -111,7 +111,8 @@ pixels, so allow roughly 40 hours.
 
 ### Making the instructor more convincing
 
-- Add breathing in the ribs, belly, and shoulders, timed to the voice cues.
+- Time her breathing to the voice cues. Breathing in the ribs, belly, and
+  shoulders is done for Warrior II.
 - Add small balance corrections, blinks, and natural eye movement.
 - Simulate the top so it folds and hangs, instead of moving like skin.
 - Add loose hairs and a softer hairline for closer views.
@@ -139,7 +140,7 @@ These checks find technical errors. They do not replace a teacher's review.
 
 ## Suggested next steps
 
-1. Improve the Warrior II clip with breathing and natural clothing.
+1. Improve the Warrior II clip with natural clothing. Breathing is done.
 2. Have a yoga teacher review it.
 3. Make three short clips that join: Mountain, Warrior II, and the transition
    between them.

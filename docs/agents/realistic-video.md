@@ -65,8 +65,8 @@ The approach:
    curves for the neckline and armholes. Rest the shoulders on the skin, and let
    the rest hang from its own smooth shape.
 3. Set joint rotations directly on the model's own skeleton instead of using
-   the motion solver. The front knee was exactly 101°, as authored, and the
-   ankles did not drift.
+   the motion solver. The front knee holds within 1.5° of its 101° target,
+   and the ankles do not drift.
 4. Export meshes, bone weights, and motion to simple binary files, then deform
    them in Blood with up to eight bones per point.
 
@@ -87,8 +87,24 @@ Problems worth avoiding:
 - **Grid on fabric:** Bloodshot's `Knit` grain showed the mesh's squares on these
   clothes. Plain fabric looked better.
 
-Still to improve: fabric folds, breathing, a less rigid torso, and closer views
-of the hair. A yoga teacher has not reviewed the movement.
+### Making movement feel alive
+
+Even a perfect pose looks like a mannequin if nothing else moves. These small
+layers helped, and are in `warrior2.blood`:
+
+- **Breath:** widen, deepen, and lengthen the ribs, and raise the shoulders. Time
+  the breath in with the arms rising. A 6 mm change was invisible at full-body
+  distance, so measure it in pixels. About 10 mm of depth, 7 mm of width, and a
+  shoulder rise gave a gentle breath that is still subtle at 720p.
+- **Overlap:** start the eyes first, then the head and hips, then the torso, arms,
+  and hands. Delays of 0.05 to 0.2 seconds are enough.
+- **Weight shifts:** move the hips by 3 to 5 mm, and solve the legs afterwards so
+  the feet stay still.
+- **Loops:** make every cycle divide evenly into the clip, so the last frame leads
+  into the first.
+
+Still to improve: fabric folds, blinking, finger movement, and closer views of the
+hair. A yoga teacher has not reviewed the movement.
 
 MakeHuman data with Bloodshot is the leading option, but no production tool has been
 chosen. Blender remains the fallback for hair and clothing.
