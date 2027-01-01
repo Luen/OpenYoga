@@ -111,7 +111,8 @@ layers helped, and are in `warrior2.blood`:
 
 ### Making cloth fold
 
-`cloth.blood` works out how the top hangs in every frame before rendering.
+`cloth.blood` works out how the top and leggings sit in every frame before
+rendering.
 
 - **Simulate a coarse cage, not the finished garment.** Fold width follows mesh
   spacing. The fine mesh gave tight pleats and a crumpled hem; a cage one
@@ -121,8 +122,14 @@ layers helped, and are in `warrior2.blood`:
   end into the end of the first. This cut a 4 mm jump to 0.3 mm, which is ordinary
   movement.
 
-Still to improve: the armholes stand away from the body, the leggings do not
-crease, and the hair needs closer views. A yoga teacher has not reviewed the
+- **Tight clothes need slack only where they bend.** The leggings get a little at
+  the hips and knees, and almost none elsewhere.
+- **Fit armholes to the ribs, not the arm.** Ignore arm skin when wrapping the
+  top, or the edge turns wavy. This cut the average gap from 12 mm to 4 mm.
+- **Keep only the largest piece after cutting,** or scraps of sleeve float beside
+  her.
+
+Still to improve: closer views of the hair. A yoga teacher has not reviewed the
 movement. Questions for them are in [the review sheet](../reviews/warrior-2.md).
 
 MakeHuman data with Bloodshot is the leading option, but no production tool has been

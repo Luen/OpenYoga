@@ -115,7 +115,8 @@ pixels, so allow roughly 40 hours.
   shoulders is done for Warrior II.
 - Add natural eye movement. Small balance corrections, blinks, and relaxed
   fingers are done for Warrior II.
-- Crease the leggings at the hips and knees. The top now folds and hangs.
+- Improve the fabric in closer views. The top now folds and hangs, and the
+  leggings crease at the hips and knees.
 - Add loose hairs and a softer hairline for closer views.
 - Press hands and feet slightly into the mat.
 

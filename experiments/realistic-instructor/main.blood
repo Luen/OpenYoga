@@ -45,13 +45,16 @@ priv fn write_strands(out: str, name: str, s: Strands) needs { std.sys.Fs, std.s
     write(out, name, s.encode().view_of(), "${s.count} strands")?
 }
 
+priv fn write_drape(out: str, name: str, d: Drape) needs { std.sys.Fs, std.sys.Stdio } fails { BadAsset } {
+    write(out, name, d.encode().view_of(), "${d.mesh.points.len()} points, ${d.gap() * 1000.0} mm between the last and first frames")?
+}
+
 pub fn build(assets: str, out: str) needs { std.sys.Fs, std.sys.Stdio } fails { BadAsset } {
     std.sys.Fs.make_dir_all(out) catch { std.sys.IoError { .. } => fail BadAsset { what: "cannot make $out" } }
     let body = Body.make(assets, SHAPE, face())?
     let head = body.joint("head")?
     let fit = Fit.of(body)?
     let outfit = Outfit.make(body, fit)
-    write_mesh(out, "leggings.bin", outfit.leggings, [])?
 
     let shown = bare_skin(body, fit)?
     let skin = body.skin.part(shown).smooth()
@@ -82,7 +85,9 @@ pub fn build(assets: str, out: str) needs { std.sys.Fs, std.sys.Stdio } fails { 
     if motion.knee_low < FRONT_KNEE - KNEE_SPARE || motion.knee_high > FRONT_KNEE + KNEE_SPARE { fail BadAsset { what: "the front knee misses its target angle" } }
     if motion.ankle_drift > 0.0001 { fail BadAsset { what: "her feet slide" } }
     let drape = Cloth.new(outfit.cage, { p => fit.slack(p) }).drape(body, motion.poses).dress(outfit.top, body, motion.poses)
-    write(out, "top.bin", drape.encode().view_of(), "${drape.mesh.points.len()} points, ${drape.gap() * 1000.0} mm between the last and first frames")?
+    write_drape(out, "top.bin", drape)?
+    let tights = Cloth.new(outfit.inner, { p => fit.crease(p) }).drape(body, motion.poses).dress(outfit.leggings, body, motion.poses)
+    write_drape(out, "leggings.bin", tights)?
     write(out, "motion.bin", motion.encode(body)?.view_of(),
         "front knee ${motion.knee_low} to ${motion.knee_high} degrees, ankles move ${motion.ankle_drift * 1000.0} mm")?
 }

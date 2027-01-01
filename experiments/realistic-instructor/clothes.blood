@@ -3,7 +3,7 @@ namespace instructor
 
 /// Heights and widths that place the clothes on this body, in metres.
 @derive(Copy)
-pub struct Fit { pub waist: f64, pub hem: f64, pub shoulder: V3, pub neck: V3 }
+pub struct Fit { pub waist: f64, pub hem: f64, pub shoulder: V3, pub neck: V3, pub hip: V3, pub knee: V3 }
 
 pub fn Fit.of(b: Body) -> Fit fails { BadAsset } {
     Fit {
@@ -11,6 +11,8 @@ pub fn Fit.of(b: Body) -> Fit fails { BadAsset } {
         hem: b.head_of("foot.L")?.y + 0.055
         shoulder: b.head_of("upperarm01.L")?
         neck: b.head_of("neck01")?
+        hip: b.head_of("upperleg01.L")?
+        knee: b.head_of("lowerleg01.L")?
     }
 }
 
@@ -25,11 +27,16 @@ pub fn Fit.legs(f: Fit, p: V3) -> f64 {
     std.f64.min(std.f64.min(p.y - f.hem, f.waist - p.y), 0.34 - std.f64.abs(p.x))
 }
 
+/// Distance from the armhole, positive on the cloth. Armholes curve in towards
+/// the neck, leaving wide shoulder straps.
+priv fn Fit.armhole(f: Fit, p: V3) -> f64 {
+    outside(std.f64.abs(p.x) - f.shoulder.x - 0.012, p.y - f.shoulder.y + 0.012, 0.076, 0.110)
+}
+
 /// Positive where the tank top covers the body. Zero is the edge.
 pub fn Fit.top(f: Fit, p: V3) -> f64 {
     let x = std.f64.abs(p.x)
-    // Armholes curve in towards the neck, leaving wide shoulder straps.
-    let arm = std.f64.min(outside(x - f.shoulder.x - 0.012, p.y - f.shoulder.y + 0.012, 0.076, 0.110), f.shoulder.x + 0.006 - x)
+    let arm = std.f64.min(f.armhole(p), f.shoulder.x + 0.006 - x)
     // A scoop neck, lower at the front than at the back.
     let front = p.z > f.neck.z
     let neck = outside(x, p.y - f.neck.y - 0.045, 0.088, if front { 0.125 } else { 0.080 })
@@ -38,9 +45,13 @@ pub fn Fit.top(f: Fit, p: V3) -> f64 {
     std.f64.min(std.f64.min(arm, neck), height)
 }
 
+/// How much further than the closest skin the cloth looks, in metres.
+const BLEND: f64 = 0.018
+
 /// Fit `cloth` to the skin. Where `loose` is 0 it rests 3 mm off the skin, and
-/// where it is 1 it keeps its own smooth shape, 6 mm further out.
-priv fn wrap(cloth: Mesh, skin: Mesh, loose: V3 -> f64) -> Mesh {
+/// where it is 1 it keeps its own smooth shape, 6 mm further out. It ignores the
+/// skin points marked in `arms`, so an armhole follows her ribs and not her arm.
+priv fn wrap(cloth: Mesh, skin: Mesh, arms: Vec<bool>, loose: V3 -> f64) -> Mesh {
     let normals = skin.normals()
     let own = cloth.normals()
     let out = Mesh { bones: cloth.bones, faces: cloth.faces.clone(), uvs: cloth.uvs.clone() }
@@ -48,8 +59,9 @@ priv fn wrap(cloth: Mesh, skin: Mesh, loose: V3 -> f64) -> Mesh {
         let p = cloth.points[i]
         // Follow a blend of the closest skin, so the cloth stays smooth.
         let closest: f64 = 1.0
-        for q in skin.points {
-            if std.f64.abs(q.y - p.y) < 0.03 { closest = std.f64.min(closest, q.sub(p).size()) }
+        for k in 0..skin.points.len() {
+            let q = skin.points[k]
+            if !arms[k] && std.f64.abs(q.y - p.y) < 0.03 { closest = std.f64.min(closest, q.sub(p).size()) }
         }
         let spot = v3(0.0, 0.0, 0.0)
         let way = v3(0.0, 0.0, 0.0)
@@ -57,10 +69,10 @@ priv fn wrap(cloth: Mesh, skin: Mesh, loose: V3 -> f64) -> Mesh {
         let near: Vec<(u64, f64)> = []
         for k in 0..skin.points.len() {
             let q = skin.points[k]
-            if std.f64.abs(q.y - p.y) > closest + 0.012 { continue }
+            if arms[k] || std.f64.abs(q.y - p.y) > closest + BLEND { continue }
             let far = q.sub(p).size() - closest
-            if far > 0.012 { continue }
-            let share = 1.0 - far / 0.012
+            if far > BLEND { continue }
+            let share = 1.0 - far / BLEND
             spot = spot.add(q.mul(share))
             way = way.add(normals[k].mul(share))
             total += share
@@ -84,28 +96,54 @@ priv fn wrap(cloth: Mesh, skin: Mesh, loose: V3 -> f64) -> Mesh {
     out
 }
 
-/// `cage` is a coarser copy of the top, used to work out its folds.
-pub struct Outfit { pub top: Mesh, pub cage: Mesh, pub leggings: Mesh }
+/// `cage` and `inner` are coarser copies of the top and the leggings, used to
+/// work out their folds.
+pub struct Outfit { pub top: Mesh, pub cage: Mesh, pub leggings: Mesh, pub inner: Mesh }
+
+/// Where the top leaves the skin: 0 is close, and 1 is its own smooth shape. It
+/// is close at the shoulders and around the armholes, and hangs from above the
+/// chest. A change lower down, where she curves most, leaves a ridge.
+priv fn Fit.hang(f: Fit, p: V3) -> f64 {
+    ease((f.shoulder.y + 0.035 - p.y) / 0.10) * ease(f.armhole(p) / 0.07)
+}
 
 pub fn Outfit.make(b: Body, f: Fit) -> Outfit {
     let legs = b.tights.smooth()
     let cloth = legs.smooth()
-    // Close at the shoulders, and hanging from above the chest. A change lower
-    // down, where the body curves most, leaves a ridge in the cloth.
-    let strap = f.shoulder.y + 0.035
     let rough = cloth.part(cloth.faces.filter { face => f.top(cloth.points[face.at[0]]) > -0.03 })
     let skin = b.skin.smooth()
-    let top = wrap(rough, skin, { p => ease((strap - p.y) / 0.10) })
+    let limbs: Vec<u64> = []
+    for i in 0..b.joints.len() {
+        for part in ["upperarm", "lowerarm"] { if b.joints[i].name.starts_with(part) { limbs.push(i) } }
+    }
+    let arms: Vec<bool> = []
+    for i in 0..skin.points.len() {
+        let share: f64 = 0.0
+        for j in limbs { share += skin.weight(i, j) }
+        // Her shoulders still hold up the straps.
+        arms.push(share > 0.25 && skin.points[i].y < f.shoulder.y - 0.02)
+    }
+    let top = wrap(rough, skin, arms, { p => f.hang(p) })
     let coarse = legs.part(legs.faces.filter { face => f.top(legs.points[face.at[0]]) > -0.01 })
     Outfit {
-        leggings: legs.cut(legs.points.map { p => f.legs(p) })
-        top: top.cut(top.points.map { p => f.top(p) })
-        cage: wrap(coarse, skin, { p => ease((strap - p.y) / 0.10) })
+        leggings: cloth.cut(cloth.points.map { p => f.legs(p) })
+        inner: legs.part(legs.faces.filter { face => f.legs(legs.points[face.at[0]]) > -0.02 })
+        top: top.cut(top.points.map { p => f.top(p) }).largest()
+        cage: wrap(coarse, skin, arms, { p => f.hang(p) })
     }
 }
 
 /// How freely the top hangs at a point: held at the straps, loose at the hem.
-pub fn Fit.slack(f: Fit, p: V3) -> f64 { ease((f.shoulder.y - 0.02 - p.y) / 0.20) }
+pub fn Fit.slack(f: Fit, p: V3) -> f64 { ease((f.shoulder.y - 0.02 - p.y) / 0.20) * ease(f.armhole(p) / 0.10) }
+
+/// How freely the leggings move: tight, with a little spare at the hips and
+/// knees, where stretchy fabric bunches as she bends.
+pub fn Fit.crease(f: Fit, p: V3) -> f64 {
+    let hip = (p.y - f.hip.y) / 0.075
+    let knee = (p.y - f.knee.y) / 0.085
+    let bend = 0.30 * std.f64.exp(-hip * hip) + 0.60 * std.f64.exp(-knee * knee)
+    (0.03 + bend) * ease(f.legs(p) / 0.05)
+}
 
 /// The skin that shows: no eyeballs, and nothing well inside the clothes.
 pub fn bare_skin(b: Body, f: Fit) -> Vec<Face> fails { BadAsset } {

@@ -51,7 +51,7 @@ For a close-up of the face, create an empty file at
 | `main.blood` | Commands, body shape, and face. Start here to change how she looks |
 | `body.blood` | Body, skeleton, and bone weights. The only file that knows about MakeHuman |
 | `clothes.blood` | Our own tank top and leggings |
-| `cloth.blood` | How the top hangs and folds as she moves |
+| `cloth.blood` | How the clothes hang, fold, and crease as she moves |
 | `eyes.blood` | Our own eyeballs and painted iris |
 | `skin.blood` | Our own skin: tone, blush, freckles, lips, and nails |
 | `hair.blood` | Our own hair, eyebrows, and eyelashes |

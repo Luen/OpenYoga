@@ -85,3 +85,12 @@ test "the clip's last frame leads into its first" {
     }
     assert Cloth.new(square(), { p => (1.0 - p.y) * 5.0 }).drape(b, poses).gap() < 0.006
 }
+
+test "the clothes are held at their edges and loose where they fold" {
+    let f = Fit { waist: 1.05, hem: 0.12, shoulder: v3(0.16, 1.40, 0.0), neck: v3(0.0, 1.52, 0.0), hip: v3(0.09, 0.90, 0.0), knee: v3(0.09, 0.50, 0.0) }
+    assert f.crease(v3(0.09, 1.05, 0.0)) == 0.0 && f.crease(v3(0.09, 0.12, 0.0)) == 0.0
+    assert f.crease(v3(0.09, 0.90, 0.0)) > 0.25 && f.crease(v3(0.09, 0.50, 0.0)) > 0.25
+    assert f.crease(v3(0.09, 0.70, 0.0)) < 0.06
+    assert f.slack(v3(0.11, 1.30, 0.0)) < 0.1 // beside the armhole
+    assert f.slack(v3(0.0, 1.10, 0.1)) > 0.9 // at the belly
+}
