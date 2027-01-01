@@ -1,0 +1,191 @@
+/// Movement: a wide stance into Warrior II and back, set directly on the joints.
+///
+/// DRAFT: a qualified yoga teacher has not reviewed this movement.
+namespace instructor
+
+pub const FPS: u64 = 30
+pub const FRAMES: u64 = 240
+pub const FRONT_KNEE: f64 = 101.0
+const HEAD_TURN: f64 = 74.0
+
+/// Where every joint is, and how it is turned from rest, in one frame.
+pub struct Pose { pub turns: Vec<Rot>, pub at: Vec<V3> }
+
+pub struct Motion { pub poses: Vec<Pose>, pub knee_degrees: f64, pub ankle_drift: f64 }
+
+pub fn ease(t: f64) -> f64 {
+    let x = std.f64.clamp(t, 0.0, 1.0)
+    x * x * x * (x * (6.0 * x - 15.0) + 10.0)
+}
+/// How far into the pose she is after `t` seconds: 0 standing, 1 Warrior II.
+priv fn depth(t: f64) -> f64 {
+    if t < 1.0 { 0.0 } else if t < 3.6 { ease((t - 1.0) / 2.6) } else if t < 5.2 { 1.0 } else { 1.0 - ease((t - 5.2) / 2.2) }
+}
+priv fn about_y(angle: f64) -> Rot { Rot.around(v3(0.0, 1.0, 0.0), radians(angle)) }
+priv fn ahead_of(d: V3) -> V3 { v3(0.0, 0.0, 1.0).sub(d.mul(d.z)).unit() }
+/// Angle at `b` between `a` and `c`, in degrees.
+pub fn angle_at(a: V3, b: V3, c: V3) -> f64 { degrees(std.f64.acos(a.sub(b).unit().dot(c.sub(b).unit()))) }
+
+/// Rest measurements for one side. `x` is 1 for her left and -1 for her right.
+priv struct Side {
+    x: f64, tag: str
+    hip: V3, knee: V3, ankle: V3
+    shoulder: V3, elbow: V3, wrist: V3, knuckle: V3
+    palm: V3, toe_angle: f64, offset: V3
+}
+priv fn Side.of(b: Body, tag: str, x: f64) -> Side fails { BadAsset } {
+    let ankle = b.head_of("foot.$tag")?
+    let toe = b.head_of("toe3-1.$tag")?.sub(ankle)
+    let wrist = b.head_of("wrist.$tag")?
+    let index = b.head_of("finger2-1.$tag")?.sub(wrist)
+    let little = b.head_of("finger5-1.$tag")?.sub(wrist)
+    let palm = index.cross(little).unit()
+    let hip = b.head_of("upperleg01.$tag")?
+    Side {
+        x, tag: tag.clone(), hip, ankle, wrist
+        knee: b.head_of("lowerleg01.$tag")?
+        shoulder: b.head_of("upperarm01.$tag")?
+        elbow: b.head_of("lowerarm01.$tag")?
+        knuckle: b.head_of("finger3-1.$tag")?
+        // The palm faces down and in at rest.
+        palm: if palm.dot(v3(-x, -1.0, 0.0)) < 0.0 { palm.mul(-1.0) } else { palm }
+        toe_angle: degrees(std.f64.atan2(toe.x, toe.z))
+        offset: hip.sub(b.head_of("root")?)
+    }
+}
+
+pub fn warrior2(b: Body) -> Motion fails { BadAsset } {
+    let left = Side.of(b, "L", 1.0)?
+    let right = Side.of(b, "R", -1.0)?
+    let thigh = left.knee.sub(left.hip).size()
+    let shin = left.ankle.sub(left.knee).size()
+    let floor = left.ankle.y
+
+    // Choose the stance width so the front knee reaches its target angle over
+    // the ankle while the back leg stays almost straight.
+    let bend = radians(FRONT_KNEE - 90.0)
+    let across = thigh * std.f64.cos(bend)
+    let hip_height = shin + thigh * std.f64.sin(bend)
+    let back_leg = 0.988 * (thigh + shin)
+    let reach = std.f64.sqrt(back_leg * back_leg - hip_height * hip_height)
+    let stance = (across + left.offset.x - right.offset.x + reach) / 2.0
+    let end = v3(stance - across - left.offset.x, floor + hip_height - left.offset.y, 0.0)
+    let spread = stance - left.offset.x
+    let tall = 0.992 * (thigh + shin)
+    let begin = v3(0.0, floor + std.f64.sqrt(tall * tall - spread * spread) - left.offset.y, 0.0)
+
+    let motion = Motion { poses: [], knee_degrees: 180.0, ankle_drift: 0.0 }
+    let hip = b.joint("upperleg01.L")?
+    let knee = b.joint("lowerleg01.L")?
+    let ankles = [b.joint("foot.L")?, b.joint("foot.R")?]
+    for f in 0..FRAMES {
+        let t = f.to_f64() / FPS.to_f64()
+        let k = depth(t)
+        let root = begin.lerp(end, k)
+        let turns: Vec<Rot> = Vec.filled(b.joints.len(), Rot.identity())
+        leg(b, left, stance, root, mut turns)?
+        leg(b, right, stance, root, mut turns)?
+        let sway = 0.5 * std.f64.sin(std.f64.PI * t / 2.0) * k
+        arm(b, left, -70.0 + 70.0 * k + sway, k, mut turns)?
+        arm(b, right, -70.0 + 70.0 * k + sway, k, mut turns)?
+        turns[b.joint("neck01")?] = about_y(HEAD_TURN * k * 0.22)
+        turns[b.joint("neck02")?] = about_y(HEAD_TURN * k * 0.45)
+        turns[b.joint("neck03")?] = about_y(HEAD_TURN * k * 0.68)
+        for name in ["head", "eye.L", "eye.R"] { turns[b.joint(name)?] = about_y(HEAD_TURN * k) }
+
+        let at: Vec<V3> = []
+        for i in 0..b.joints.len() {
+            let j = b.joints[i].head
+            // Pivot the pelvis at the hip joints. Otherwise the feet slide.
+            let p = match b.joints[i].name {
+                "pelvis.L" => root.add(left.offset).sub(turns[i].apply(left.hip.sub(j)))
+                "pelvis.R" => root.add(right.offset).sub(turns[i].apply(right.hip.sub(j)))
+                _ => match b.joints[i].parent {
+                    .Some(up) => at[up].add(turns[up].apply(j.sub(b.joints[up].head)))
+                    .None => root
+                }
+            }
+            at.push(p)
+        }
+        for s in 0..2 {
+            let target = v3(if s == 0 { stance } else { -stance }, floor, 0.0)
+            motion.ankle_drift = std.f64.max(motion.ankle_drift, at[ankles[s]].sub(target).size())
+        }
+        motion.knee_degrees = std.f64.min(motion.knee_degrees, angle_at(at[hip], at[knee], at[ankles[0]]))
+        motion.poses.push(Pose { turns: move turns, at: move at })
+    }
+    motion
+}
+
+/// Solve the knee between a fixed ankle and the moving hip.
+priv fn leg(b: Body, s: Side, stance: f64, root: V3, mut turns: Vec<Rot>) fails { BadAsset } {
+    let thigh = s.knee.sub(s.hip).size()
+    let shin = s.ankle.sub(s.knee).size()
+    let hip = root.add(s.offset)
+    let ankle = v3(stance * s.x, s.ankle.y, 0.0)
+    let line = ankle.sub(hip)
+    let far = line.size()
+    let to_knee = (thigh * thigh - shin * shin + far * far) / (2.0 * far)
+    // The front knee points along the mat, and the back knee points forward.
+    let aim = if s.x > 0.0 { v3(1.0, 0.0, 0.10) } else { v3(-0.12, 0.0, 1.0) }
+    let pole = aim.sub(line.unit().mul(aim.dot(line.unit()))).unit()
+    let side = std.f64.sqrt(std.f64.max(0.0, thigh * thigh - to_knee * to_knee))
+    let knee = hip.add(line.unit().mul(to_knee)).add(pole.mul(side))
+    let thigh_rest = s.knee.sub(s.hip).unit()
+    let shin_rest = s.ankle.sub(s.knee).unit()
+    let upper = Rot.frame(knee.sub(hip), pole).then(Rot.frame(thigh_rest, ahead_of(thigh_rest)).inverse())
+    let lower = Rot.frame(ankle.sub(knee), pole).then(Rot.frame(shin_rest, ahead_of(shin_rest)).inverse())
+    let foot = about_y((if s.x > 0.0 { 84.0 } else { -6.0 }) - s.toe_angle)
+    turns[b.joint("pelvis.${s.tag}")?] = upper.part(0.12)
+    for n in ["upperleg01", "upperleg02"] { turns[b.joint("$n.${s.tag}")?] = upper }
+    for n in ["lowerleg01", "lowerleg02"] { turns[b.joint("$n.${s.tag}")?] = lower }
+    turn_all(b, s.tag, ["foot", "toe"], foot, mut turns)
+}
+
+/// Raise the arm from her side towards shoulder height, palm down.
+priv fn arm(b: Body, s: Side, angle: f64, k: f64, mut turns: Vec<Rot>) fails { BadAsset } {
+    let lift = Rot.around(v3(0.0, 0.0, 1.0), radians(s.x * angle))
+    let aim = lift.apply(v3(s.x, 0.0, 0.0)).add(v3(0.0, 0.0, 0.06 * (1.0 - k)))
+    let goal = Rot.frame(aim, lift.apply(v3(0.0, -1.0, 0.0)))
+    let fore = s.wrist.sub(s.elbow)
+    let upper = Rot.between(s.elbow.sub(s.shoulder), aim)
+    let palm_down = goal.then(Rot.frame(fore, s.palm).inverse())
+    let hand = goal.then(Rot.frame(s.knuckle.sub(s.wrist), s.palm).inverse())
+    // Spread the forearm's twist along its length, as real forearms do.
+    let straight = Rot.between(fore, aim)
+    turns[b.joint("clavicle.${s.tag}")?] = upper.part(0.16)
+    turns[b.joint("shoulder01.${s.tag}")?] = upper.part(0.5)
+    for n in ["upperarm01", "upperarm02"] { turns[b.joint("$n.${s.tag}")?] = upper }
+    turns[b.joint("lowerarm01.${s.tag}")?] = straight.mix(palm_down, 0.35)
+    turns[b.joint("lowerarm02.${s.tag}")?] = straight.mix(palm_down, 0.8)
+    turn_all(b, s.tag, ["wrist", "finger", "metacarpal"], hand, mut turns)
+}
+
+priv fn turn_all(b: Body, tag: str, starts: Vec<str>, r: Rot, mut turns: Vec<Rot>) {
+    for i in 0..b.joints.len() {
+        let name = b.joints[i].name
+        if !name.ends_with(".$tag") { continue }
+        for s in starts { if name.starts_with(s) { turns[i] = r } }
+    }
+}
+
+/// Encode rest points, then a rotation (row by row) and position for every
+/// joint in every frame. The header is joints, frames, head joint, and zero.
+pub fn Motion.encode(m: Motion, b: Body) -> std.bytes.Bytes fails { BadAsset } {
+    let out = std.bytes.Bytes.new()
+    out.push_u32_le(b.joints.len().to_u32())
+    out.push_u32_le(m.poses.len().to_u32())
+    out.push_u32_le(b.joint("head")?.to_u32())
+    out.push_u32_le(0u32)
+    for j in b.joints { put_v3(mut out, j.head) }
+    for p in m.poses {
+        for i in 0..p.at.len() {
+            let r = p.turns[i].inverse()
+            put_v3(mut out, r.x)
+            put_v3(mut out, r.y)
+            put_v3(mut out, r.z)
+            put_v3(mut out, p.at[i])
+        }
+    }
+    out
+}

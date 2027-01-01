@@ -13,12 +13,11 @@ upgrade when a new one is available.
 
 | Tool | Last reviewed | Check |
 |---|---|---|
-| [Blood](https://github.com/anomalyco/blood/releases) | v0.0.28 | `blood update --check` |
+| [Blood](https://github.com/anomalyco/blood/releases) | v0.0.29 | `blood update --check` |
 | Blood agent skill | v0.0.28 | Compare with `skills/blood` at the pinned tag |
 | [Bloodshot](https://github.com/anomalyco/bloodshot/releases) | v0.1.2 | `bloodshot update --check` |
 | Bloodshot agent skill | v0.1.2 | Compare with `skills/bloodshot` at the matching tag |
-| [Anny](https://github.com/naver/anny/releases) | Commit `8f35dc2` | GitHub releases |
-| [MakeHuman / MPFB](https://github.com/makehumancommunity/mpfb2/releases) | Not in use | GitHub releases |
+| [MakeHuman / MPFB](https://github.com/makehumancommunity/mpfb2/releases) | v2.0.18, data files only | GitHub releases |
 | Other packages and platform tools | Not in use | Their release pages |
 
 Bloodshot builds films with its own pinned Blood version, which can be older

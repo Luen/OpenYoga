@@ -1,0 +1,21 @@
+namespace instructor
+
+priv fn close(a: V3, b: V3) -> bool { a.sub(b).size() < 1.0e-9 }
+
+test "a quarter turn around Y takes Z to X" {
+    assert close(Rot.around(v3(0.0, 1.0, 0.0), radians(90.0)).apply(v3(0.0, 0.0, 1.0)), v3(1.0, 0.0, 0.0))
+}
+
+test "part of a turn adds up to the whole turn" {
+    let r = Rot.around(v3(1.0, 2.0, 3.0).unit(), 1.2)
+    let half = r.part(0.5)
+    assert close(half.then(half).apply(v3(0.3, 0.4, 0.5)), r.apply(v3(0.3, 0.4, 0.5)))
+}
+
+test "mixing starts and ends at its two rotations" {
+    let a = Rot.around(v3(0.0, 1.0, 0.0), 0.4)
+    let b = Rot.around(v3(1.0, 0.0, 0.0), 0.9)
+    let p = v3(0.1, 0.7, 0.2)
+    assert close(a.mix(b, 0.0).apply(p), a.apply(p))
+    assert close(a.mix(b, 1.0).apply(p), b.apply(p))
+}

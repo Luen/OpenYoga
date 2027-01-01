@@ -11,34 +11,36 @@ No models or textures are stored here. The first step downloads them.
 
 ## Run it
 
-You need Python 3.12, about 3 GB of free space, and
+You need [Blood](https://github.com/anomalyco/blood) v0.0.29 and
 [Bloodshot](https://github.com/anomalyco/bloodshot) v0.1.2 source set up to build
 films. Tested only on macOS with an Apple M2 and 16 GB of memory.
 
 From this folder:
 
 ```sh
-python3.12 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-./fetch_assets.sh
-.venv/bin/python build.py assets out
+blood test
+blood run --release -- fetch assets assets.sha256
+blood run --release -- build assets out
 ```
 
-The build stops if the front knee misses its 101° target or the ankles move.
+`fetch` downloads about 115 MB,
+checks every file against `assets.sha256`, and keeps about 15 MB. The build takes
+a few seconds, and stops if the front knee misses its 101° target or the feet
+slide.
 
 Then set `BLOODSHOT` to your Bloodshot source folder and render:
 
 ```sh
 mkdir -p "$BLOODSHOT/target/openyoga"
 cp out/* "$BLOODSHOT/target/openyoga/"
-cp openyoga_instructor.blood "$BLOODSHOT/src/examples/flagship/"
+cp film/openyoga_instructor.blood "$BLOODSHOT/src/examples/flagship/"
 cd "$BLOODSHOT"
 ./scripts/bloodshot build openyoga_instructor
 BLOODSHOT_SPP=16 ./target/openyoga_instructor --stills target/openyoga/stills --at f0,f75,f135
 BLOODSHOT_SPP=16 ./target/openyoga_instructor --render target/openyoga/warrior2.mp4
 ```
 
-Check the stills before the full render, which takes about 12 minutes or more.
+Check the stills before the full render, which takes about 10 minutes or more.
 For a close-up of the face, create an empty file at
 `target/openyoga/close`, and delete it afterwards.
 
@@ -46,33 +48,43 @@ For a close-up of the face, create an empty file at
 
 | File | Purpose |
 |---|---|
-| `fetch_assets.sh`, `assets.sha256` | Download the assets and check they have not changed |
-| `build.py` | Body shape, face, clothes, eyes, and textures. Start here to change how she looks |
-| `hair.py` | Hairline, strands, and bun |
-| `warrior2.py` | Movement and timing |
-| `geometry.py` | Mesh smoothing and file output |
-| `openyoga_instructor.blood` | Scene, materials, lights, and camera |
+| `main.blood` | Commands, body shape, and face. Start here to change how she looks |
+| `body.blood` | Body, skeleton, and bone weights. The only file that knows about MakeHuman |
+| `clothes.blood` | Our own tank top and leggings |
+| `eyes.blood` | Our own eyeballs and painted iris |
+| `hair.blood` | Our own hair, eyebrows, and eyelashes |
+| `warrior2.blood` | Movement and timing |
+| `mesh.blood`, `linear.blood` | Smoothing, cutting, file output, and maths |
+| `fetch.blood`, `assets.sha256` | Download the assets and check they have not changed |
+| `film/openyoga_instructor.blood` | Scene, materials, lights, and camera. Built by Bloodshot, not by this package |
 
 The clothes and hair are adjusted for this body and pose. Check them again after
 changing either.
 
+## What is ours, and what we still borrow
+
+| Part | Source |
+|---|---|
+| Clothes, eyes, brows, lashes, hair, movement, scene | Made by our own code |
+| Body shape, skeleton, and bone weights | MakeHuman, adjusted to our own proportions and face |
+| Skin texture | MakeHuman community |
+
+Replace the borrowed parts when we can make our own just as realistic. A new body
+only needs to fill in the `Body` type in `body.blood`.
+
 ## Asset records
 
-Downloaded on 31 December 2026 from the
-[MakeHuman community asset packs](https://static.makehumancommunity.org/assets/assetpacks.html).
-Each pack lists these items as CC0.
+Downloaded on 31 December 2026.
 
-| Item | Creator | Pack | Licence text in the item's own file | Changes |
+| Item | Creator | Source | Licence | Changes |
 |---|---|---|---|---|
-| [Skin](http://www.makehumancommunity.org/node/1579) `onlytheghosts_middle_aged_eurasian_female` | OnlyTheGhosts | `skins01` | None found | Darkened beneath the hair |
-| [Top](http://www.makehumancommunity.org/node/1726) `toigo_camisole_top` | MargaretToigo | `shirts01` | CC0 | Smoothed and recoloured |
-| Eyes `high-poly`, `brown` | MakeHuman | `makehuman_system_assets` | CC0 | Clear layer removed, iris recoloured |
-| Eyebrows `eyebrow001` | MakeHuman | `makehuman_system_assets` | CC0 | Softened and recoloured |
-| Eyelashes `eyelashes01` | MakeHuman | `makehuman_system_assets` | CC0 | Recoloured |
+| Base mesh, skeleton, bone weights, and body shapes | MakeHuman | [MPFB](https://github.com/makehumancommunity/mpfb2) v2.0.18, commit `d0a32e5` | CC0 (its code is GPLv3, and we use none of it) | Combined into one body, chest detail removed, smoothed |
+| Expression shapes `faceunits01` | MakeHuman community | [Pack](https://files.makehumancommunity.org/functional/faceunits01.zip) | Listed as CC0 | Mixed into a slight smile |
+| [Skin](http://www.makehumancommunity.org/node/1579) `onlytheghosts_middle_aged_eurasian_female` | OnlyTheGhosts | [`skins01` pack](https://static.makehumancommunity.org/assets/assetpacks.html) | Pack listed as CC0; no licence text in the item's own files | Darkened beneath the hair |
 
-The body and leggings come from [Anny](https://github.com/naver/anny), commit
-`8f35dc2` (code Apache-2.0, MakeHuman data CC0). The hair is generated by our own
-code.
+The way body shapes are combined, and the table that closes the chest surface in
+`body.blood`, follow [Anny](https://github.com/naver/anny) by NAVER, commit
+`8f35dc2` (Apache-2.0). Anny itself is not used.
 
 Confirm the skin's licence with MakeHuman before publishing anything made from
-it. These scripts have no licence of their own until the project chooses one.
+it. This code has no licence of its own until the project chooses one.

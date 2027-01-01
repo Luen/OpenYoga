@@ -1,0 +1,71 @@
+/// Small double-precision vector and rotation helpers.
+namespace instructor
+
+@derive(Copy)
+pub struct V3 { pub x: f64, pub y: f64, pub z: f64 }
+
+pub fn v3(x: f64, y: f64, z: f64) -> V3 { V3 { x, y, z } }
+pub fn V3.add(a: V3, b: V3) -> V3 { v3(a.x + b.x, a.y + b.y, a.z + b.z) }
+pub fn V3.sub(a: V3, b: V3) -> V3 { v3(a.x - b.x, a.y - b.y, a.z - b.z) }
+pub fn V3.mul(a: V3, k: f64) -> V3 { v3(a.x * k, a.y * k, a.z * k) }
+pub fn V3.dot(a: V3, b: V3) -> f64 { a.x * b.x + a.y * b.y + a.z * b.z }
+pub fn V3.cross(a: V3, b: V3) -> V3 {
+    v3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)
+}
+pub fn V3.size(a: V3) -> f64 { std.f64.sqrt(a.dot(a)) }
+/// Direction of `a`. A zero vector stays zero.
+pub fn V3.unit(a: V3) -> V3 {
+    let n = a.size()
+    if n < 1.0e-300 { a } else { a.mul(1.0 / n) }
+}
+pub fn V3.lerp(a: V3, b: V3, t: f64) -> V3 { a.mul(1.0 - t).add(b.mul(t)) }
+
+/// A rotation, stored as its three columns.
+@derive(Copy)
+pub struct Rot { pub x: V3, pub y: V3, pub z: V3 }
+
+pub fn Rot.identity() -> Rot { Rot { x: v3(1.0, 0.0, 0.0), y: v3(0.0, 1.0, 0.0), z: v3(0.0, 0.0, 1.0) } }
+pub fn Rot.apply(r: Rot, v: V3) -> V3 { r.x.mul(v.x).add(r.y.mul(v.y)).add(r.z.mul(v.z)) }
+pub fn Rot.then(outer: Rot, inner: Rot) -> Rot {
+    Rot { x: outer.apply(inner.x), y: outer.apply(inner.y), z: outer.apply(inner.z) }
+}
+pub fn Rot.inverse(r: Rot) -> Rot {
+    Rot { x: v3(r.x.x, r.y.x, r.z.x), y: v3(r.x.y, r.y.y, r.z.y), z: v3(r.x.z, r.y.z, r.z.z) }
+}
+priv fn spin(v: V3, axis: V3, s: f64, c: f64) -> V3 {
+    v.mul(c).add(axis.cross(v).mul(s)).add(axis.mul(axis.dot(v) * (1.0 - c)))
+}
+/// Turn by `angle` radians around a unit `axis`.
+pub fn Rot.around(axis: V3, angle: f64) -> Rot {
+    let (s, c) = std.f64.sin_cos(angle)
+    let i = Rot.identity()
+    Rot { x: spin(i.x, axis, s, c), y: spin(i.y, axis, s, c), z: spin(i.z, axis, s, c) }
+}
+/// A frame whose first axis is `direction` and whose second leans to `normal`.
+pub fn Rot.frame(direction: V3, normal: V3) -> Rot {
+    let d = direction.unit()
+    let n = normal.sub(d.mul(normal.dot(d))).unit()
+    Rot { x: d, y: n, z: d.cross(n) }
+}
+/// Shortest turn that takes direction `a` to direction `b`.
+pub fn Rot.between(a: V3, b: V3) -> Rot {
+    let p = a.unit()
+    let q = b.unit()
+    let axis = p.cross(q)
+    let s = axis.size()
+    if s < 1.0e-9 { return Rot.identity() }
+    Rot.around(axis.mul(1.0 / s), std.f64.atan2(s, p.dot(q)))
+}
+/// Part of a rotation: `t` = 0 gives no turn and 1 gives all of `r`.
+pub fn Rot.part(r: Rot, t: f64) -> Rot {
+    let twist = v3(r.y.z - r.z.y, r.z.x - r.x.z, r.x.y - r.y.x)
+    let s = twist.size() * 0.5
+    let c = (r.x.x + r.y.y + r.z.z - 1.0) * 0.5
+    if s < 1.0e-9 { return Rot.identity() }
+    Rot.around(twist.mul(0.5 / s), std.f64.atan2(s, c) * t)
+}
+/// Blend from rotation `a` to rotation `b` along the shortest arc.
+pub fn Rot.mix(a: Rot, b: Rot, t: f64) -> Rot { b.then(a.inverse()).part(t).then(a) }
+
+pub fn radians(degrees: f64) -> f64 { degrees * std.f64.PI / 180.0 }
+pub fn degrees(radians: f64) -> f64 { radians * 180.0 / std.f64.PI }

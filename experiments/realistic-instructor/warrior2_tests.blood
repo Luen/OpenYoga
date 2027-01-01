@@ -1,0 +1,49 @@
+namespace instructor
+
+priv fn hang(name: str, x: f64, y: f64, z: f64) -> Joint { Joint { name: name.clone(), parent: .Some(0), head: v3(x, y, z) } }
+
+/// A stick figure with only the joints the movement uses.
+priv fn stick() -> Body {
+    let joints: Vec<Joint> = [Joint { name: "root", parent: .None, head: v3(0.0, 0.95, 0.0) }]
+    for name in ["neck01", "neck02", "neck03", "head", "eye.L", "eye.R"] { joints.push(hang(name, 0.0, 1.5, 0.0)) }
+    for tag in ["L", "R"] {
+        let side = if tag == "L" { 1.0 } else { -1.0 }
+        let base = joints.len()
+        let limb: Vec<(str, f64, f64, f64)> = [
+            ("pelvis", 0.02, 0.95, 0.0), ("upperleg01", 0.10, 0.93, 0.0), ("upperleg02", 0.10, 0.70, 0.0),
+            ("lowerleg01", 0.10, 0.50, 0.01), ("lowerleg02", 0.10, 0.30, 0.0), ("foot", 0.10, 0.08, -0.02),
+            ("toe3-1", 0.12, 0.02, 0.10), ("clavicle", 0.02, 1.44, 0.0), ("shoulder01", 0.10, 1.44, 0.0),
+            ("upperarm01", 0.17, 1.42, 0.0), ("upperarm02", 0.24, 1.35, 0.0), ("lowerarm01", 0.33, 1.25, 0.0),
+            ("lowerarm02", 0.40, 1.17, 0.05), ("wrist", 0.48, 1.09, 0.10), ("finger2-1", 0.54, 1.02, 0.16),
+            ("finger3-1", 0.55, 1.01, 0.14), ("finger5-1", 0.54, 1.02, 0.08),
+        ]
+        for (name, x, y, z) in limb { joints.push(hang("$name.$tag", x * side, y, z)) }
+        // Each leg and arm joint hangs from the one before it.
+        for i in (base + 1)..(base + 7) { joints[i].parent = .Some(i - 1) }
+        for i in (base + 8)..joints.len() { joints[i].parent = .Some(i - 1) }
+    }
+    let empty = v3(0.0, 0.0, 0.0)
+    Body { skin: Mesh { bones: 0 }, joints: move joints, tights: Mesh { bones: 0 }, eyes: [(empty, 0.01), (empty, 0.01)], lash_lines: [] }
+}
+
+test "her front knee reaches its target and her feet stay still" {
+    let m = warrior2(stick())?
+    assert m.poses.len() == FRAMES
+    assert std.f64.abs(m.knee_degrees - FRONT_KNEE) < 0.1
+    assert m.ankle_drift < 1.0e-9
+}
+
+test "she ends where she started" {
+    let m = warrior2(stick())?
+    for i in 0..m.poses[0].at.len() {
+        assert m.poses[0].at[i].sub(m.poses[FRAMES - 1].at[i]).size() < 1.0e-9
+    }
+}
+
+test "her arms are level in the full pose" {
+    let b = stick()
+    let m = warrior2(b)?
+    let wrist = m.poses[135].at[b.joint("wrist.L")?]
+    let elbow = m.poses[135].at[b.joint("lowerarm01.L")?]
+    assert std.f64.abs(wrist.y - elbow.y) < 0.02
+}
