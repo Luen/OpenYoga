@@ -103,8 +103,27 @@ layers helped, and are in `warrior2.blood`:
 - **Loops:** make every cycle divide evenly into the clip, so the last frame leads
   into the first.
 
-Still to improve: fabric folds, blinking, finger movement, and closer views of the
-hair. A yoga teacher has not reviewed the movement.
+- **Blinks:** shut the lids in a tenth of a second and open them more slowly. Bow
+  the lids outwards halfway, or they cut through the round eye. Move the lashes
+  with them.
+- **Hands:** curl each finger a little more than the one before it, and start each
+  one slightly later.
+
+### Making cloth fold
+
+`cloth.blood` works out how the top hangs in every frame before rendering.
+
+- **Simulate a coarse cage, not the finished garment.** Fold width follows mesh
+  spacing. The fine mesh gave tight pleats and a crumpled hem; a cage one
+  subdivision coarser gave broad, soft folds.
+- **Cut cloth wider than the body.** Without spare width it cannot fold.
+- **Close the loop:** run the movement twice, keep the second pass, and ease its
+  end into the end of the first. This cut a 4 mm jump to 0.3 mm, which is ordinary
+  movement.
+
+Still to improve: the armholes stand away from the body, the leggings do not
+crease, and the hair needs closer views. A yoga teacher has not reviewed the
+movement. Questions for them are in [the review sheet](../reviews/warrior-2.md).
 
 MakeHuman data with Bloodshot is the leading option, but no production tool has been
 chosen. Blender remains the fallback for hair and clothing.

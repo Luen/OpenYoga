@@ -52,6 +52,25 @@ pub struct Strands {
     pub triangles: Vec<u32> = []
 }
 
+priv fn real(b: [u8], at: u64) -> f64 { std.f32.from_bits(std.bytes.load_u32_le(b, at)).to_f64() }
+
+/// The strands as a mesh that follows one bone.
+pub fn Strands.mesh(s: Strands, bones: u64, bone: u64) -> Mesh {
+    let m = Mesh { bones }
+    let bytes = s.corners.view_of()
+    for i in 0..(s.corners.len() / 32) {
+        let o = i * 32
+        m.points.push(v3(real(bytes, o), real(bytes, o + 4), real(bytes, o + 8)))
+        m.uvs.push(Uv { u: real(bytes, o + 24), v: real(bytes, o + 28) })
+        for w in 0..bones { m.weights.push(if w == bone { 1.0 } else { 0.0 }) }
+    }
+    for t in 0..(s.triangles.len() / 3) {
+        let at: [u64; 4] = [s.triangles[t * 3].to_u64(), s.triangles[t * 3 + 1].to_u64(), s.triangles[t * 3 + 2].to_u64(), 0]
+        m.faces.push(Face { corners: 3, at, uv: at })
+    }
+    m
+}
+
 pub fn Strands.encode(s: Strands) -> std.bytes.Bytes {
     let out = std.bytes.Bytes.new()
     out.push_u32_le((s.corners.len() / 32).to_u32())
@@ -277,13 +296,14 @@ pub fn brows(b: Body, skin: Mesh) -> Strands {
 }
 
 /// Eyelashes: hairs that start on the lid's edge and curl away from the eye.
-pub fn lashes(b: Body) -> Strands {
+/// `open` is her body with open eyes, and `shut` runs from 0 to 1.
+pub fn lashes(b: Body, open: Body, shut: f64) -> Strands {
     let rng = std.rand.seeded(13)
     let s = Strands {}
     for i in 0..b.lash_lines.len() {
         let (eye, _r) = b.eyes[i / 2]
         let upper = i % 2 == 1
-        let line = lid_edge(b.lash_lines[i], eye)
+        let line = lid_edge(open.lash_lines[i], eye).map { k => b.lash_lines[i][k] }
         if line.len() < 4 { continue }
         let hairs: u64 = if upper { 95 } else { 50 }
         for _ in 0..hairs {
@@ -294,7 +314,7 @@ pub fn lashes(b: Body) -> Strands {
             // The strip starts inside the lid. Step out to its outer edge.
             let root = edge.add(away.mul(0.0012))
             let along = line[k + 1].sub(line[k]).unit()
-            let lift = v3(0.0, if upper { 1.0 } else { -1.0 }, 0.0)
+            let lift = v3(0.0, if upper { 1.0 - 1.3 * shut } else { -1.0 }, 0.0)
             let fan = (root.x - eye.x) * 22.0 + rng.normal() * 0.08
             let long = if upper { rng.range_f64(0.0050, 0.0074) } else { rng.range_f64(0.0026, 0.0040) }
             let path: Vec<V3> = []
@@ -310,25 +330,33 @@ pub fn lashes(b: Body) -> Strands {
     s
 }
 
-/// The points of a lash strip that touch the lid, in order across the eye.
-pub fn lid_edge(strip: Vec<V3>, eye: V3) -> Vec<V3> {
+/// Which points of a lash strip touch the lid, in order across the eye.
+pub fn lid_edge(strip: Vec<V3>, eye: V3) -> Vec<u64> {
     let low: f64 = 100.0
     let high: f64 = -100.0
     for p in strip {
         low = std.f64.min(low, p.x)
         high = std.f64.max(high, p.x)
     }
-    let out: Vec<V3> = []
+    let out: Vec<u64> = []
     let slots: u64 = 9
     let wide = (high - low) / slots.to_f64()
     for k in 0..slots {
-        let best: Option<V3> = .None
-        for p in strip {
+        let best: Option<u64> = .None
+        for i in 0..strip.len() {
+            let p = strip[i]
             if p.x < low + wide * k.to_f64() - 1.0e-9 || p.x > low + wide * (k + 1).to_f64() + 1.0e-9 { continue }
-            let closer = match best { .Some(q) => p.sub(eye).size() < q.sub(eye).size(), .None => true }
-            if closer { best = .Some(p) }
+            let closer = match best { .Some(q) => p.sub(eye).size() < strip[q].sub(eye).size(), .None => true }
+            if closer { best = .Some(i) }
         }
-        if best is .Some(p) { out.push(p) }
+        if best is .Some(i) { out.push(i) }
     }
-    out
+    if out.len() == 0 { return out }
+    // Past the corners of the eye only the overhanging tips of the strip are
+    // left. They jut forward, so stop where the line turns towards the front.
+    let first = out.len() / 2
+    let end = first
+    while first > 0 && strip[out[first - 1]].z < strip[out[first]].z + 0.0008 { first -= 1 }
+    while end + 1 < out.len() && strip[out[end + 1]].z < strip[out[end]].z + 0.0008 { end += 1 }
+    out.slice(first, end + 1)
 }

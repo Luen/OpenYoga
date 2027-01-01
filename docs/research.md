@@ -113,8 +113,9 @@ pixels, so allow roughly 40 hours.
 
 - Time her breathing to the voice cues. Breathing in the ribs, belly, and
   shoulders is done for Warrior II.
-- Add small balance corrections, blinks, and natural eye movement.
-- Simulate the top so it folds and hangs, instead of moving like skin.
+- Add natural eye movement. Small balance corrections, blinks, and relaxed
+  fingers are done for Warrior II.
+- Crease the leggings at the hips and knees. The top now folds and hangs.
 - Add loose hairs and a softer hairline for closer views.
 - Press hands and feet slightly into the mat.
 
@@ -140,8 +141,9 @@ These checks find technical errors. They do not replace a teacher's review.
 
 ## Suggested next steps
 
-1. Improve the Warrior II clip with natural clothing. Breathing is done.
-2. Have a yoga teacher review it.
+1. Have a yoga teacher review the Warrior II clip, using
+   [the review sheet](reviews/warrior-2.md). Make no new poses until then.
+2. Apply their changes.
 3. Make three short clips that join: Mountain, Warrior II, and the transition
    between them.
 4. Play them in a small Blood app on Android, iOS, and the web, with one voice

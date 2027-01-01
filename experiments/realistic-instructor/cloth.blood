@@ -1,0 +1,242 @@
+/// Cloth that hangs and folds as she moves.
+///
+/// Each point of a garment is tied loosely to the place where a tight garment
+/// would be. Within that slack it falls, swings, and buckles like fabric. A
+/// coarse cage does the moving, because a fine mesh folds into tiny pleats, and
+/// the finished garment follows the cage smoothly.
+namespace instructor
+
+const STEPS: u64 = 3
+const ROUNDS: u64 = 5
+/// How strongly the fabric resists small wrinkles, from 0 to 1.
+const STIFF: f64 = 0.18
+/// Frames over which the end of the clip eases back to its start.
+const JOIN: u64 = 30
+/// How far a garment looks around for its cage, in metres.
+const SPREAD: f64 = 0.010
+
+priv struct Tie { a: u64, b: u64, long: f64, firm: f64 }
+priv struct Pull { bone: u64, share: f64 }
+
+/// A garment ready to move. `slack` runs from 0 (held) to 1 (loose).
+pub struct Cloth { pub mesh: Mesh, slack: Vec<f64>, ties: Vec<Tie>, pulls: Vec<Vec<Pull>> }
+
+/// How a garment sits in every frame.
+pub struct Drape { pub mesh: Mesh, pub frames: Vec<Vec<V3>> }
+
+/// Which bones carry each point, with shares that add up to 1.
+priv fn pulls(m: Mesh) -> Vec<Vec<Pull>> {
+    let out: Vec<Vec<Pull>> = []
+    for i in 0..m.points.len() {
+        let list: Vec<Pull> = []
+        for b in 0..m.bones { if m.weight(i, b) > 0.0005 { list.push(Pull { bone: b, share: m.weight(i, b) }) } }
+        let total: f64 = 0.0
+        for p in list { total += p.share }
+        for k in 0..list.len() { list[k].share = list[k].share / total }
+        out.push(move list)
+    }
+    out
+}
+
+pub fn Cloth.new(garment: Mesh, slack: V3 -> f64) -> Cloth {
+    let mesh = garment.part(garment.faces.clone())
+    let c = Cloth { slack: mesh.points.map { p => slack(p) }, ties: [], pulls: pulls(mesh), mesh }
+    // Tie neighbours together, and resist bending across each shared edge.
+    let across: Map<u64, u64> = Map.new()
+    for f in c.mesh.faces {
+        for k in 1..(f.corners - 1) {
+            let t: [u64; 3] = [f.at[0], f.at[k], f.at[k + 1]]
+            for e in 0..3 {
+                let a = t[e]
+                let b = t[(e + 1) % 3]
+                let far = t[(e + 2) % 3]
+                if across.get_cloned(edge_key(a, b)) is .Some(other) {
+                    if other != far { c.ties.push(c.tie(other, far, 0.10)) }
+                } else {
+                    across.insert(edge_key(a, b), far)
+                    c.ties.push(c.tie(a, b, 0.90))
+                }
+            }
+        }
+    }
+    c
+}
+
+/// Loose fabric is cut wider than the body, which is what lets it fold.
+priv fn Cloth.tie(c: Cloth, a: u64, b: u64, firm: f64) -> Tie {
+    let d = c.mesh.points[b].sub(c.mesh.points[a])
+    let long = d.size()
+    let flat = if long > 0.0 { std.f64.sqrt(d.x * d.x + d.z * d.z) / long } else { 0.0 }
+    let loose = (c.slack[a] + c.slack[b]) * 0.5
+    Tie { a, b, long: long * (1.0 + loose * (0.010 + 0.110 * flat)), firm }
+}
+
+/// Where a tight garment would be, in one frame.
+priv fn tight(points: Vec<V3>, pulls: Vec<Vec<Pull>>, b: Body, pose: Pose) -> Vec<V3> {
+    let out: Vec<V3> = Vec.with_capacity(pulls.len())
+    for i in 0..pulls.len() {
+        let p = v3(0.0, 0.0, 0.0)
+        for w in pulls[i] {
+            p = p.add(pose.turns[w.bone].apply(points[i].sub(b.joints[w.bone].head)).add(pose.at[w.bone]).mul(w.share))
+        }
+        out.push(p)
+    }
+    out
+}
+
+/// Share each point's slack with its neighbours. Small wrinkles fade and broad
+/// folds stay, as in fabric with some thickness.
+priv fn Cloth.relax(c: Cloth, mut now: Vec<V3>, from: Vec<V3>, to: Vec<V3>, t: f64) {
+    let goal: Vec<V3> = []
+    for i in 0..now.len() { goal.push(from[i].lerp(to[i], t)) }
+    let sum: Vec<V3> = Vec.filled(now.len(), v3(0.0, 0.0, 0.0))
+    let count: Vec<f64> = Vec.filled(now.len(), 0.0)
+    for k in 0..c.ties.len() {
+        let a = c.ties[k].a
+        let b = c.ties[k].b
+        sum[a] = sum[a].add(now[b].sub(goal[b]))
+        sum[b] = sum[b].add(now[a].sub(goal[a]))
+        count[a] += 1.0
+        count[b] += 1.0
+    }
+    for i in 0..now.len() {
+        if count[i] > 0.0 { now[i] = goal[i].add(now[i].sub(goal[i]).lerp(sum[i].mul(1.0 / count[i]), STIFF)) }
+    }
+}
+
+/// Move the cloth through every pose. It runs the movement twice and keeps the
+/// second pass, once the cloth has settled. The second pass starts where the
+/// first one ended, so easing back to the first pass at the end makes a loop.
+pub fn Cloth.drape(c: Cloth, b: Body, poses: Vec<Pose>) -> Drape {
+    let goals: Vec<Vec<V3>> = []
+    for p in poses { goals.push(tight(c.mesh.points, c.pulls, b, p)) }
+    let shell = Mesh { bones: 0, faces: c.mesh.faces.clone(), points: goals[0].clone() }
+    let waves = noise.Noise { seed: 7u32 }
+    let now: Vec<V3> = []
+    let ways = shell.normals()
+    for i in 0..goals[0].len() {
+        // Start slightly uneven, as real cloth is, so folds can form.
+        let p = goals[0][i]
+        let bump = waves.simplex3((p.x / 0.08).to_f32(), (p.y / 0.22).to_f32(), (p.z / 0.08).to_f32()).value.to_f64()
+        now.push(p.add(ways[i].mul(0.005 * bump * c.slack[i])))
+    }
+    let last = now.clone()
+    let frames: Vec<Vec<V3>> = []
+    let ending: Vec<Vec<V3>> = []
+    let join = std.num.min(JOIN, poses.len() / 2)
+    let step = 1.0 / FPS.to_f64() / STEPS.to_f64()
+    for n in 0..(poses.len() * 2) {
+        let f = n % poses.len()
+        let from = (f + poses.len() - 1) % poses.len()
+        shell.points = goals[f].clone()
+        let normals = shell.normals()
+        for s in 0..STEPS {
+            let t = (s + 1).to_f64() / STEPS.to_f64()
+            for i in 0..now.len() {
+                let p = now[i]
+                now[i] = p.add(p.sub(last[i]).mul(0.96)).sub(v3(0.0, 9.8 * step * step, 0.0))
+                last[i] = p
+            }
+            c.relax(mut now, goals[from], goals[f], t)
+            for _ in 0..ROUNDS {
+                for k in 0..c.ties.len() {
+                    let a = c.ties[k].a
+                    let b2 = c.ties[k].b
+                    let d = now[b2].sub(now[a])
+                    let far = d.size()
+                    if far < 1.0e-9 { continue }
+                    let fix = d.mul((far - c.ties[k].long) / far * 0.5 * c.ties[k].firm)
+                    now[a] = now[a].add(fix)
+                    now[b2] = now[b2].sub(fix)
+                }
+                for i in 0..now.len() {
+                    let goal = goals[from][i].lerp(goals[f][i], t)
+                    let off = now[i].sub(goal)
+                    // Never sink into her body, or drift beyond the slack.
+                    let inward = off.dot(normals[i]) + 0.0030
+                    if inward < 0.0 { off = off.sub(normals[i].mul(inward)) }
+                    let most = 0.0004 + 0.020 * c.slack[i]
+                    if off.size() > most { off = off.unit().mul(most) }
+                    now[i] = goal.add(off)
+                }
+            }
+        }
+        if n + join >= poses.len() && n < poses.len() { ending.push(now.clone()) }
+        if n < poses.len() { continue }
+        let left = poses.len() - 1 - f
+        if left < join {
+            let back = ease((join - left).to_f64() / join.to_f64())
+            let mixed: Vec<V3> = []
+            for i in 0..now.len() { mixed.push(now[i].lerp(ending[join - 1 - left][i], back)) }
+            frames.push(move mixed)
+        } else { frames.push(now.clone()) }
+    }
+    Drape { mesh: c.mesh.part(c.mesh.faces.clone()), frames: move frames }
+}
+
+/// Dress her in `garment`, which follows the folds of this cage.
+pub fn Drape.dress(d: Drape, garment: Mesh, b: Body, poses: Vec<Pose>) -> Drape
+    requires poses.len() == d.frames.len()
+{
+    let mesh = garment.part(garment.faces.clone())
+    // Each point copies the cage points near it, the closest ones most.
+    let near: Vec<Vec<Pull>> = []
+    for p in mesh.points {
+        let list: Vec<Pull> = []
+        let total: f64 = 0.0
+        for k in 0..d.mesh.points.len() {
+            let x = p.sub(d.mesh.points[k]).size() / SPREAD
+            if x > 3.5 { continue }
+            let share = std.f64.exp(-0.5 * x * x)
+            total += share
+            list.push(Pull { bone: k, share })
+        }
+        for k in 0..list.len() { list[k].share = list[k].share / total }
+        near.push(move list)
+    }
+    let inner = pulls(d.mesh)
+    let outer = pulls(mesh)
+    let frames: Vec<Vec<V3>> = []
+    for f in 0..poses.len() {
+        let rest = tight(d.mesh.points, inner, b, poses[f])
+        let out = tight(mesh.points, outer, b, poses[f])
+        for i in 0..out.len() {
+            for w in near[i] { out[i] = out[i].add(d.frames[f][w.bone].sub(rest[w.bone]).mul(w.share)) }
+        }
+        frames.push(move out)
+    }
+    Drape { mesh: move mesh, frames: move frames }
+}
+
+/// Encode every frame of a garment.
+///
+/// Little endian: point count, index count, frame count, and zero. Then the
+/// indices, then 6 floats (position and normal) per point for each frame.
+pub fn Drape.encode(d: Drape) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.new()
+    let corners: Vec<u32> = []
+    for f in d.mesh.faces { for k in 1..(f.corners - 1) { for c in [0u64, k, k + 1] { corners.push(f.at[c].to_u32()) } } }
+    out.push_u32_le(d.mesh.points.len().to_u32())
+    out.push_u32_le(corners.len().to_u32())
+    out.push_u32_le(d.frames.len().to_u32())
+    out.push_u32_le(0u32)
+    for c in corners { out.push_u32_le(c) }
+    let shell = Mesh { bones: 0, faces: d.mesh.faces.clone() }
+    for f in 0..d.frames.len() {
+        shell.points = d.frames[f].clone()
+        let normals = shell.normals()
+        for i in 0..shell.points.len() {
+            put_v3(mut out, shell.points[i])
+            put_v3(mut out, normals[i])
+        }
+    }
+    out
+}
+
+/// The furthest any point moves between the last frame and the first.
+pub fn Drape.gap(d: Drape) -> f64 {
+    let most: f64 = 0.0
+    let end = d.frames.len() - 1
+    for i in 0..d.frames[0].len() { most = std.f64.max(most, d.frames[end][i].sub(d.frames[0][i]).size()) }
+    most
+}

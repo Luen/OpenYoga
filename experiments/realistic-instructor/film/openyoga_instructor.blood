@@ -33,21 +33,33 @@ pub struct Skin {
     priv joint: Vec<u32>
     priv weight: Vec<f32>
     priv motion: Motion
+    /// Optional change of shape: an amount for each frame, then 9 floats a point.
+    priv amounts: Vec<f32>
+    priv change: Vec<f32>
 }
 impl bloodshot.PatchSource for Skin {
     fn sample_vertex(s: Skin, i: u64, t_ns: u64) -> bloodshot.PatchVertex {
         let f = frame_of(s.motion, t_ns)
         let p = v(0.0, 0.0, 0.0)
         let n = v(0.0, 0.0, 0.0)
+        let rest = s.points[i]
+        let way = s.normals[i]
+        let a: f32 = if s.amounts.len() > 0 { s.amounts[f] } else { 0.0 }
+        if a > 0.0 {
+            let c = i * 9
+            let d = s.change
+            rest = rest.add(v(d[c], d[c+1], d[c+2]).mul(a)).add(v(d[c+3], d[c+4], d[c+5]).mul(4.0 * a * (1.0 - a)))
+            way = way.add(v(d[c+6], d[c+7], d[c+8]).mul(a))
+        }
         for k in 0..8 {
             let w = s.weight[i*8 + k]
             if w <= 0.0 { continue }
             let j = s.joint[i*8 + k].to_u64()
             let o = at(s.motion, f, j)
             let bind = v(s.motion.m[j*3], s.motion.m[j*3 + 1], s.motion.m[j*3 + 2])
-            let moved = row(s.motion.m, o, s.points[i].sub(bind)).add(v(s.motion.m[o+9], s.motion.m[o+10], s.motion.m[o+11]))
+            let moved = row(s.motion.m, o, rest.sub(bind)).add(v(s.motion.m[o+9], s.motion.m[o+10], s.motion.m[o+11]))
             p = p.add(moved.mul(w))
-            n = n.add(row(s.motion.m, o, s.normals[i]).mul(w))
+            n = n.add(row(s.motion.m, o, way).mul(w))
         }
         bloodshot.PatchVertex { point: p, normal: n.unit() }
     }
@@ -75,8 +87,51 @@ priv fn part(mut g: bloodshot.Geometry3D, name: str, motion: Motion) -> Part nee
     let joint: Vec<u32> = []
     let weight: Vec<f32> = []
     for i in 0..(nv*8) { joint.push(word(b, at_i + ni + i)); weight.push(real(b, at_i + ni + nv*8 + i)) }
-    let skin = Skin { points: mesh.positions.clone(), normals: mesh.normals.clone(), joint: move joint, weight: move weight, motion: motion.clone() }
+    let skin = Skin { points: mesh.positions.clone(), normals: mesh.normals.clone(), joint: move joint, weight: move weight, motion: motion.clone(), amounts: [], change: [] }
     Part { mesh: g.painted_dynamic_mesh(move mesh, paint, false)?, skin: move skin }
+}
+/// A part that also changes shape, such as eyelids.
+priv fn shifting(mut g: bloodshot.Geometry3D, name: str, change: str, motion: Motion) -> Part needs { std.sys.Fs } fails { bloodshot.Error } {
+    let p = part(mut g, name, motion)?
+    let b = load(change)?
+    let n = word(b, 0).to_u64()
+    let frames = word(b, 1).to_u64()
+    if n != p.skin.points.len() || frames != motion.frames || b.len() != (2 + frames + n*9) * 4 { fail bad("shape file does not match its mesh") }
+    for i in 0..frames { p.skin.amounts.push(real(b, 2 + i)) }
+    for i in 0..(n*9) { p.skin.change.push(real(b, 2 + frames + i)) }
+    p
+}
+
+/// Cloth whose every frame was worked out in advance.
+pub struct Drape { priv points: u64, priv frames: u64, priv m: Vec<f32> }
+impl bloodshot.PatchSource for Drape {
+    fn sample_vertex(s: Drape, i: u64, t_ns: u64) -> bloodshot.PatchVertex {
+        let f = std.num.min((bloodshot.secs(t_ns) * 30.0 + 0.001).to_u64(), s.frames - 1)
+        let o = (f * s.points + i) * 6
+        bloodshot.PatchVertex { point: v(s.m[o], s.m[o+1], s.m[o+2]), normal: v(s.m[o+3], s.m[o+4], s.m[o+5]).unit() }
+    }
+}
+pub struct Garment { priv mesh: bloodshot.DynamicMesh3D, priv drape: Drape }
+priv fn garment(mut g: bloodshot.Geometry3D, name: str) -> Garment needs { std.sys.Fs } fails { bloodshot.Error } {
+    let b = load(name)?
+    let n = word(b, 0).to_u64()
+    let ni = word(b, 1).to_u64()
+    let frames = word(b, 2).to_u64()
+    if b.len() != (4 + ni + frames*n*6) * 4 { fail bad("cloth file has the wrong length") }
+    let mesh = bloodshot.Mesh3D {}
+    let paint: Vec<bloodshot.Paint3D> = []
+    let first = 4 + ni
+    for i in 0..n {
+        let p = vec(b, first + i*6)
+        mesh.positions.push(p)
+        mesh.normals.push(vec(b, first + i*6 + 3))
+        mesh.uvs.push(bloodshot.UV3D { u: p.x, v: p.y })
+        paint.push(bloodshot.Paint3D { tint: v(1.0, 1.0, 1.0), source: p })
+    }
+    for i in 0..ni { mesh.indices.push(word(b, 4 + i)) }
+    let m: Vec<f32> = []
+    for i in 0..(frames*n*6) { m.push(real(b, first + i)) }
+    Garment { mesh: g.painted_dynamic_mesh(move mesh, paint, false)?, drape: Drape { points: n, frames, m: move m } }
 }
 /// Strands baked as plain tubes. A Groom3D here traced 20 times slower, and this hair only follows the head.
 priv fn strands(mut g: bloodshot.Geometry3D, name: str) -> bloodshot.MeshId needs { std.sys.Fs } fails { bloodshot.Error } {
@@ -96,8 +151,8 @@ priv fn strands(mut g: bloodshot.Geometry3D, name: str) -> bloodshot.MeshId need
 }
 
 pub struct Room {
-    priv body: Part, priv top: Part, priv legs: Part, priv eyes: Part
-    priv hair: bloodshot.MeshId, priv brows: bloodshot.MeshId, priv lashes: bloodshot.MeshId, priv motion: Motion
+    priv body: Part, priv top: Garment, priv legs: Part, priv eyes: Part, priv lashes: Part
+    priv hair: bloodshot.MeshId, priv brows: bloodshot.MeshId, priv motion: Motion
     priv skin_map: bloodshot.Map3D, priv eye_map: bloodshot.Map3D
     priv mat: bloodshot.MeshId, priv sweep: bloodshot.MeshId, priv card: bloodshot.MeshId
     priv close: bool
@@ -121,7 +176,7 @@ impl bloodshot.Painter for Room {
             })
             let white = v(1.0, 1.0, 1.0)
             show(mut stage, r.body, t, bloodshot.Material3D { albedo: white, albedo_map: r.skin_map, roughness: 0.46, base_ior: 1.4, subsurface_radius: v(0.0024, 0.0010, 0.0006) })
-            show(mut stage, r.top, t, bloodshot.Material3D { albedo: bloodshot.V3.srgb(206u8, 104u8, 76u8), roughness: 0.82 })
+            stage.scene3d.dynamic_instance(r.top.mesh, r.top.drape, t, bloodshot.Transform3D {}, bloodshot.Material3D { albedo: bloodshot.V3.srgb(206u8, 104u8, 76u8), roughness: 0.82 })
             show(mut stage, r.legs, t, bloodshot.Material3D { albedo: bloodshot.V3.srgb(38u8, 78u8, 84u8), roughness: 0.74 })
             show(mut stage, r.eyes, t, bloodshot.Material3D { albedo: white, albedo_map: r.eye_map, roughness: 0.08 })
             let j = r.motion.head
@@ -129,7 +184,7 @@ impl bloodshot.Painter for Room {
             let pose = bloodshot.Transform3D { x: v(m[h], m[h+3], m[h+6]), y: v(m[h+1], m[h+4], m[h+7]), z: v(m[h+2], m[h+5], m[h+8]), origin: head.sub(row(m, h, bind)) }
             stage.scene3d.instance(r.hair, pose, bloodshot.Material3D { albedo: v(0.052, 0.027, 0.017), roughness: 0.38, anisotropy: 0.6 })
             stage.scene3d.instance(r.brows, pose, bloodshot.Material3D { albedo: v(0.065, 0.038, 0.026), roughness: 0.6 })
-            stage.scene3d.instance(r.lashes, pose, bloodshot.Material3D { albedo: v(0.02, 0.014, 0.012), roughness: 0.6 })
+            show(mut stage, r.lashes, t, bloodshot.Material3D { albedo: v(0.02, 0.014, 0.012), roughness: 0.6 })
             stage.scene3d.instance(r.mat, bloodshot.Transform3D.at(v(0.0, -0.004, 0.0)), bloodshot.Material3D { albedo: bloodshot.V3.srgb(126u8, 142u8, 118u8), roughness: 0.9 })
             stage.scene3d.instance(r.sweep, bloodshot.Transform3D.at(v(0.0, -0.009, 0.0)), bloodshot.Material3D { albedo: bloodshot.V3.srgb(226u8, 211u8, 192u8), roughness: 0.85 })
             let up = v(0.0, 1.0, 0.0)
@@ -149,9 +204,9 @@ priv fn film(close: bool) -> bloodshot.Scene<Room> needs { std.sys.Fs } fails { 
     let motion = Motion { joints, frames, head: word(b, 2).to_u64(), m: move m }
     let g = bloodshot.Geometry3D {}
     let room = Room {
-        body: part(mut g, "body.bin", motion)?, top: part(mut g, "top.bin", motion)?, legs: part(mut g, "leggings.bin", motion)?
-        eyes: part(mut g, "eyes.bin", motion)?
-        hair: strands(mut g, "hairmesh.bin")?, brows: strands(mut g, "brows.bin")?, lashes: strands(mut g, "lashes.bin")?, motion: motion.clone()
+        body: shifting(mut g, "body.bin", "body_blink.bin", motion)?, top: garment(mut g, "top.bin")?, legs: part(mut g, "leggings.bin", motion)?
+        eyes: part(mut g, "eyes.bin", motion)?, lashes: shifting(mut g, "lashes.bin", "lashes_blink.bin", motion)?
+        hair: strands(mut g, "hairmesh.bin")?, brows: strands(mut g, "brows.bin")?, motion: motion.clone()
         skin_map: g.encoded_image(load("skin.png")?)?, eye_map: g.encoded_image(load("eye.png")?)?
         mat: g.add(bloodshot.Mesh3D.slab(v(1.95, 0.008, 0.68), 0.003))
         sweep: g.add(bloodshot.Mesh3D.cyclorama(14.0, 6.0, -2.6, 1.2, 6.0)), card: g.add(bloodshot.Mesh3D.panel())

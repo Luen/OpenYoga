@@ -1,0 +1,87 @@
+namespace instructor
+
+/// A flat square of cloth, 0.2 m wide, following one bone.
+priv fn square() -> Mesh {
+    let m = Mesh { bones: 1, uvs: [Uv { u: 0.0, v: 0.0 }] }
+    for y in 0..11 { for x in 0..11 {
+        m.points.push(v3(x.to_f64() * 0.02, 1.0 - y.to_f64() * 0.02, 0.0))
+        m.weights.push(1.0)
+    } }
+    for y in 0..10u64 { for x in 0..10u64 {
+        let i = y * 11 + x
+        m.faces.push(Face { corners: 4, at: [i, i + 11, i + 12, i + 1], uv: [0u64; 4] })
+    } }
+    m
+}
+priv fn one_bone() -> Body {
+    let o = v3(0.0, 0.0, 0.0)
+    Body {
+        skin: Mesh { bones: 1 }, joints: [Joint { name: "root", parent: .None, head: o }], tights: Mesh { bones: 1 }
+        eyes: [(o, 0.01), (o, 0.01)], lash_lines: []
+        marks: Marks { lip_top: o, lip_middle: o, lip_bottom: o, mouth_corner: o, nose: o, cheek: o, ear: o }
+    }
+}
+priv fn still(n: u64) -> Vec<Pose> {
+    let out: Vec<Pose> = []
+    for _ in 0..n { out.push(Pose { turns: [Rot.identity()], at: [v3(0.0, 0.0, 0.0)] }) }
+    out
+}
+
+test "cloth stays within its slack and off the body" {
+    let c = Cloth.new(square(), { p => (1.0 - p.y) * 5.0 })
+    let d = c.drape(one_bone(), still(20))
+    assert d.frames.len() == 20
+    for i in 0..121 {
+        let rest = d.mesh.points[i]
+        let off = d.frames[19][i].sub(rest)
+        assert off.size() < 0.0004 + 0.020 * (1.0 - rest.y) * 5.0 + 0.001
+        assert off.z > -0.0031 // the body is behind the cloth
+    }
+}
+
+test "cloth held tight does not move" {
+    let d = Cloth.new(square(), { _ => 0.0 }).drape(one_bone(), still(5))
+    for i in 0..121 { assert d.frames[4][i].sub(d.mesh.points[i]).size() < 0.0005 }
+}
+
+test "cloth settles when she is still" {
+    assert Cloth.new(square(), { p => (1.0 - p.y) * 5.0 }).drape(one_bone(), still(40)).gap() < 0.0005
+}
+
+test "she blinks fully, briefly, and not at the loop" {
+    let shut: u64 = 0
+    let most: f64 = 0.0
+    for f in 0..FRAMES {
+        let a = blink(f.to_f64() / FPS.to_f64())
+        assert a >= 0.0 && a <= 1.0
+        most = std.f64.max(most, a)
+        if a > 0.5 { shut += 1 }
+    }
+    assert most == 1.0
+    assert shut < 20
+    assert blink(0.0) == 0.0 && blink(7.99) == 0.0
+}
+
+test "a garment follows its cage" {
+    let b = one_bone()
+    let poses = still(20)
+    let cage = Cloth.new(square(), { p => (1.0 - p.y) * 5.0 }).drape(b, poses)
+    let worn = cage.dress(square().smooth(), b, poses)
+    assert worn.frames.len() == 20 && worn.mesh.points.len() > cage.mesh.points.len()
+    // It moves about as far as the cage, and never further.
+    let far: f64 = 0.0
+    let farthest: f64 = 0.0
+    for i in 0..cage.mesh.points.len() { farthest = std.f64.max(farthest, cage.frames[19][i].sub(cage.mesh.points[i]).size()) }
+    for i in 0..worn.mesh.points.len() { far = std.f64.max(far, worn.frames[19][i].sub(worn.mesh.points[i]).size()) }
+    assert far <= farthest + 1.0e-9 && far > farthest * 0.5
+}
+
+test "the clip's last frame leads into its first" {
+    let b = one_bone()
+    let poses: Vec<Pose> = []
+    for f in 0..80 {
+        let w = 2.0 * std.f64.PI * f.to_f64() / 80.0
+        poses.push(Pose { turns: [Rot.identity()], at: [v3(0.05 * std.f64.sin(w), 0.0, 0.0)] })
+    }
+    assert Cloth.new(square(), { p => (1.0 - p.y) * 5.0 }).drape(b, poses).gap() < 0.006
+}

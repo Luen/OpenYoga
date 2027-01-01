@@ -42,7 +42,7 @@ pub fn Mesh.part(m: Mesh, faces: Vec<Face>) -> Mesh {
 @derive(Copy)
 priv struct Edge { a: u64, b: u64, faces: u64 = 0, first: u64 = 0, second: u64 = 0 }
 
-priv fn edge_key(a: u64, b: u64) -> u64 { if a < b { (a << 32) | b } else { (b << 32) | a } }
+pub fn edge_key(a: u64, b: u64) -> u64 { if a < b { (a << 32) | b } else { (b << 32) | a } }
 
 /// Add `k` times one row of `from` to one row of `to`.
 priv fn add_row(mut to: Vec<f64>, row: u64, from: Vec<f64>, source: u64, k: f64, stride: u64) {
@@ -239,28 +239,60 @@ pub fn put_v3(mut out: std.bytes.Bytes, v: V3) {
     put(mut out, v.z)
 }
 
+/// Every pairing of a point with one of its UVs, in the order they are written.
+/// A point on a texture seam needs one copy for each of its UVs.
+priv fn Mesh.seams(m: Mesh) -> Vec<u64> {
+    let all: Vec<u64> = []
+    for f in m.faces { for k in 0..f.corners { all.push((f.at[k] << 32) | f.uv[k]) } }
+    all.sort()
+    let out: Vec<u64> = []
+    for key in all { if out.len() == 0 || out[out.len() - 1] != key { out.push(key) } }
+    out
+}
+
+/// Encode how `m` changes into `other`, which has the same faces.
+///
+/// Little endian: point count, frame count, then how far changed it is in each
+/// frame, from 0 to 1. Then 9 floats per point, in the order `encode` writes
+/// them: how far it moves, an outward bow at the halfway point that keeps
+/// eyelids on the round eye, and how its normal changes.
+pub fn Mesh.encode_change(m: Mesh, other: Mesh, eyes: [(V3, f64); 2], amounts: Vec<f64>) -> std.bytes.Bytes
+    requires m.points.len() == other.points.len()
+{
+    let pairs = m.seams()
+    let before = m.normals()
+    let after = other.normals()
+    let out = std.bytes.Bytes.new()
+    out.push_u32_le(pairs.len().to_u32())
+    out.push_u32_le(amounts.len().to_u32())
+    for a in amounts { put(mut out, a) }
+    for key in pairs {
+        let p = key >> 32
+        let step = other.points[p].sub(m.points[p])
+        let eye = if m.points[p].x > 0.0 { eyes[0] } else { eyes[1] }
+        let bow = step.dot(step) / (8.0 * eye.1)
+        put_v3(mut out, step)
+        put_v3(mut out, m.points[p].add(step.mul(0.5)).sub(eye.0).unit().mul(bow))
+        put_v3(mut out, after[p].sub(before[p]))
+    }
+    out
+}
+
 /// Encode a triangle mesh with its eight strongest bones per point.
 ///
 /// Little endian: point count, index count, 11 floats per point (position,
 /// normal, uv, colour), indices, 8 bone ids per point, then 8 weights.
 pub fn Mesh.encode(m: Mesh, colour: Vec<V3>) -> std.bytes.Bytes {
     let normals = m.normals()
-    // A point on a texture seam needs one copy for each of its UVs.
-    let pairs: Vec<u64> = []
+    let pairs = m.seams()
     let corners: Vec<u64> = []
     for f in m.faces {
         for k in 1..(f.corners - 1) {
             for c in [0u64, k, k + 1] { corners.push((f.at[c] << 32) | f.uv[c]) }
         }
     }
-    let sorted = corners.clone()
-    sorted.sort()
     let ids: Map<u64, u32> = Map.new()
-    for key in sorted {
-        if pairs.len() > 0 && pairs[pairs.len() - 1] == key { continue }
-        ids.insert(key, pairs.len().to_u32())
-        pairs.push(key)
-    }
+    for i in 0..pairs.len() { ids.insert(pairs[i], i.to_u32()) }
     let out = std.bytes.Bytes.new()
     out.push_u32_le(pairs.len().to_u32())
     out.push_u32_le(corners.len().to_u32())

@@ -9,6 +9,13 @@ namespace instructor
 const SHAPE: Shape = Shape { age: 0.74, muscle: 0.62, weight: 0.44, height: 0.52, proportions: 0.72 }
 const SKIN_PIXELS: u64 = 4096
 
+/// Shapes that shut both eyes.
+priv fn shut_eyes() -> Vec<Target> {
+    let out = face()
+    for side in ["Left", "Right"] { out.push(Target { path: "faceunits01/targets/faceunits/eyeBlink$side.target", amount: 1.0 }) }
+    out
+}
+
 /// Small changes that give her own face, and a calm, slight smile.
 priv fn face() -> Vec<Target> {
     let out: Vec<Target> = []
@@ -45,14 +52,25 @@ pub fn build(assets: str, out: str) needs { std.sys.Fs, std.sys.Stdio } fails { 
     let fit = Fit.of(body)?
     let outfit = Outfit.make(body, fit)
     write_mesh(out, "leggings.bin", outfit.leggings, [])?
-    write_mesh(out, "top.bin", outfit.top, [])?
 
-    let skin = body.skin.part(bare_skin(body, fit)?).smooth()
+    let shown = bare_skin(body, fit)?
+    let skin = body.skin.part(shown).smooth()
     let scalp = Scalp.of(body)?
     write_mesh(out, "body.bin", skin, scalp.paint(skin, head))?
     write_strands(out, "hairmesh.bin", hair(scalp, skin, head))?
     write_strands(out, "brows.bin", brows(body, skin))?
-    write_strands(out, "lashes.bin", lashes(body))?
+
+    // The same skin and lashes with her eyes shut, for blinking.
+    let asleep = Body.make(assets, SHAPE, shut_eyes())?
+    let blinks: Vec<f64> = []
+    for f in 0..FRAMES { blinks.push(blink(f.to_f64() / FPS.to_f64())) }
+    let shut_skin = asleep.skin.part(shown).smooth()
+    write(out, "body_blink.bin", skin.encode_change(shut_skin, body.eyes, blinks).view_of(), "eyelids")?
+    let bones = body.joints.len()
+    let open_lashes = lashes(body, body, 0.0).mesh(bones, head)
+    let shut_lashes = lashes(asleep, body, 1.0).mesh(bones, head)
+    write_mesh(out, "lashes.bin", open_lashes, [])?
+    write(out, "lashes_blink.bin", open_lashes.encode_change(shut_lashes, body.eyes, blinks).view_of(), "eyelashes")?
 
     write_mesh(out, "eyes.bin", eyeballs(body)?, [])?
     let eye = image.png_encode(eye_image()) catch { _ => fail BadAsset { what: "cannot encode the eye image" } }
@@ -63,6 +81,8 @@ pub fn build(assets: str, out: str) needs { std.sys.Fs, std.sys.Stdio } fails { 
     let motion = warrior2(body)?
     if motion.knee_low < FRONT_KNEE - KNEE_SPARE || motion.knee_high > FRONT_KNEE + KNEE_SPARE { fail BadAsset { what: "the front knee misses its target angle" } }
     if motion.ankle_drift > 0.0001 { fail BadAsset { what: "her feet slide" } }
+    let drape = Cloth.new(outfit.cage, { p => fit.slack(p) }).drape(body, motion.poses).dress(outfit.top, body, motion.poses)
+    write(out, "top.bin", drape.encode().view_of(), "${drape.mesh.points.len()} points, ${drape.gap() * 1000.0} mm between the last and first frames")?
     write(out, "motion.bin", motion.encode(body)?.view_of(),
         "front knee ${motion.knee_low} to ${motion.knee_high} degrees, ankles move ${motion.ankle_drift * 1000.0} mm")?
 }
