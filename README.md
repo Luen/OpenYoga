@@ -1,7 +1,7 @@
 # OpenYoga
 
-A free, open-source yoga app that builds a new guided practice every time you
-step on the mat. OpenYoga aims to be a full alternative to
+A free, open-source yoga and stretching app that builds a new guided practice
+every time you step on the mat. OpenYoga aims to be a full alternative to
 [Down Dog](https://www.downdogapp.com/) on **Android, iOS, and the web**, with
 no subscription, ads, or required account.
 
@@ -10,10 +10,10 @@ a plan, not a list of working features.
 
 ## The idea
 
-Choose how long you have, your level, and what you want to work on. OpenYoga
-generates a complete sequence and guides you through it with video, voice,
-captions, and music. Change a setting, or just start again, and you get a
-different practice.
+Choose yoga or stretching, how long you have, your level, and what you want to
+work on. OpenYoga generates a complete sequence and guides you through it with
+video, voice, captions, and music. Change a setting, or just start again, and
+you get a different practice.
 
 We want to match what makes Down Dog useful, while using our own name, visual
 design, code, sequences, scripts, recordings, and music. See
@@ -27,9 +27,11 @@ Phases refer to the [roadmap](#roadmap).
 
 | Feature | Idea | Phase |
 |---|---|---|
+| Session type | Yoga first, then stretching | 1–2 |
 | Length | From a few minutes to a long class | 1 |
 | Level | Beginner to advanced | 1 |
-| Style | Start with Hatha or Vinyasa; add Gentle, Restorative, and Yin | 1–2 |
+| Yoga style | Start with Hatha or Vinyasa; add more [styles](#session-types) | 1–4 |
+| Stretching type | Start with static and dynamic; add more [types](#session-types) | 2–4 |
 | Focus | Emphasise one or two areas, such as hips, back, or core | 1–2 |
 | Pace | Adjust transition speed and hold length | 2 |
 | Instruction | Full guidance or fewer cues | 2 |
@@ -38,6 +40,39 @@ Phases refer to the [roadmap](#roadmap).
 | Voice | One voice at first, then several to choose from | 1–2 |
 | Music | Play your own music app, use OpenYoga's free music, or turn it off | 1–2 |
 | Presets | Save favourite combinations of settings | 2 |
+
+### Session types
+
+Yoga and stretching share the same instructors, player, voices, and settings.
+Each has its own styles or types, templates, and cues.
+
+**Yoga styles**
+
+| Style | What it is like | Phase |
+|---|---|---|
+| Hatha | Steady pace, with time to settle into each pose | 1 or 2 |
+| Vinyasa | Flowing movement linked to the breath | 1 or 2 |
+| Gentle | Slower and simpler, with more modifications | 2 |
+| Restorative | Few poses, fully supported by props and held for a long time | 2 |
+| Yin | Long, still holds, mostly on the floor | 2 |
+| Power | Faster and more strength-focused | 4 |
+| Chair | Seated, or standing with a chair for support | 4 |
+
+Phase 1 ships either Hatha or Vinyasa, and the other follows in phase 2. Which
+comes first is still an [open question](#open-questions).
+
+**Stretching types**
+
+| Type | What it is like | Phase |
+|---|---|---|
+| Static | Move into a stretch and hold it still | 2 |
+| Dynamic | Controlled, repeated movement, such as leg swings | 2 |
+| Active | Hold a position using your own muscles, without support | 4 |
+| Contract-relax (PNF) | Tense a muscle, relax it, then stretch further | 4 |
+
+People could also start from a ready-made stretching session, such as morning,
+desk break, before exercise, after exercise, or before bed. Each one is a saved
+combination of type, length, and focus, not separate content.
 
 ### Follow a practice
 
@@ -136,11 +171,14 @@ feature such as optional sync needs one.
 The generator uses reviewed building blocks and explicit rules. It does not
 string together random poses or ask an AI model to invent a class.
 
-1. Filter poses by level, style, and exclusions.
-2. Pick a template, such as warm-up, standing, floor, and cool-down.
+1. Filter poses and stretches by session type, style or stretching type, level,
+   and exclusions.
+2. Pick a template for that session type. A yoga class might use warm-up,
+   standing, floor, and cool-down; a stretching session might work through the
+   body from neck to ankles.
 3. Fill each section using allowed transitions, weighted by focus and pose
    preferences, and balance left and right sides.
-4. Fit hold and transition times to the requested length.
+4. Fit hold times, repetitions, and transitions to the requested length.
 5. Validate the result. If nothing fits, explain which setting to change.
 
 The same settings, seed, content version, and generator version must always
@@ -160,6 +198,10 @@ modifications: [blanket-under-knee]
 media: { video: low-lunge-01 }
 review: { status: draft }
 ```
+
+Yoga poses and stretches can share a record and video when the position is the
+same, while keeping separate names and cues. Dynamic stretches also need a
+repetition count and tempo in place of a hold time.
 
 ### Playback
 
@@ -286,13 +328,15 @@ copyright varies by country, so confirm how to license it before release.
    playback on all three platforms.
    *Done when someone can generate and complete a 10-minute practice on each
    platform.*
-2. **Make it a daily app.** More styles and levels, pace, pose preferences,
-   voices, music, presets, history, favourites, and offline downloads.
-   *Done when it can replace a paid app for regular home practice.*
+2. **Make it a daily app.** More yoga styles and levels, static and dynamic
+   stretching sessions, pace, pose preferences, voices, music, presets, history,
+   favourites, and offline downloads.
+   *Done when it can replace a paid app for regular home practice, and someone
+   can generate and complete a 10-minute stretching session on each platform.*
 3. **Reach further.** Casting, health integrations, translations, optional
    sync, and app store releases.
-4. **Expand.** New practice types, led by contributors with the right
-   expertise.
+4. **Expand.** More yoga styles, active and contract-relax stretching, and
+   other practice types, led by contributors with the right expertise.
 
 Camera-based pose feedback is out of scope for now because of its privacy,
 accuracy, and accessibility challenges.
@@ -300,7 +344,9 @@ accuracy, and accessibility challenges.
 ## Safety and accessibility
 
 - Qualified yoga teachers review poses, transitions, and sample practices
-  before release. Automated tests cannot prove a practice is safe for everyone.
+  before release. Stretching content needs review by someone qualified to teach
+  it, such as a suitably trained fitness professional. Automated tests cannot
+  prove a practice is safe for everyone.
 - Offer modifications, and make it easy to skip or stop.
 - Support captions, screen readers, keyboard control, large text, and reduced
   motion from the start.
@@ -331,15 +377,17 @@ learned so far and suggested next steps.
 - Can 3D instructors move naturally enough, or do we need more motion capture or
   filming?
 - Which AI voice sounds best, and do its terms allow open redistribution?
-- Which style and level should come first?
-- Who will review the content, and how will reviews be recorded?
+- Which yoga style and level should come first?
+- Are static and dynamic the right stretching types to start with?
+- Who will review the yoga and stretching content, and how will reviews be
+  recorded?
 - How will media hosting and app store fees be funded?
 
 ## Contributing
 
-Ideas are welcome from yoga teachers, practitioners, designers, developers,
-translators, accessibility specialists, and audio or video producers. Open an
-[issue](https://github.com/Luen/OpenYoga/issues) to discuss one. Please hold
-code and media contributions until the licences are chosen.
+Ideas are welcome from yoga and stretching teachers, practitioners, designers,
+developers, translators, accessibility specialists, and audio or video
+producers. Open an [issue](https://github.com/Luen/OpenYoga/issues) to discuss
+one. Please hold code and media contributions until the licences are chosen.
 
 Working with an AI coding agent? Start with [AGENTS.md](AGENTS.md).
