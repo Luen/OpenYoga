@@ -11,9 +11,10 @@ No models or textures are stored here. The first step downloads them.
 
 ## Run it
 
-You need [Blood](https://github.com/anomalyco/blood) v0.0.29 and
+You need [Blood](https://github.com/anomalyco/blood) v0.0.30 and
 [Bloodshot](https://github.com/anomalyco/bloodshot) v0.1.2 source set up to build
-films. Tested only on macOS with an Apple M2 and 16 GB of memory.
+films. On an Apple silicon Mac, Blood also needs Apple Clang 17 or newer, which
+comes with Xcode. Tested only on macOS with an Apple M2 and 16 GB of memory.
 
 From this folder:
 
