@@ -217,7 +217,7 @@ modifications.
 Proposed pipeline:
 
 1. **Character:** design original, realistic instructors from an openly licensed
-   base. MakeHuman's CC0 bodies and skins are the first choice. See
+   base. MakeHuman's CC0 bodies are the first choice, with our own skin. See
    [Human models](docs/agents/human-models.md).
 2. **Movement:** begin with key poses, then animate the transitions. Use motion
    capture from a consenting yoga teacher where hand animation looks wrong.

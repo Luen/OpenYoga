@@ -1,0 +1,45 @@
+namespace instructor
+
+priv fn face_marks() -> Marks {
+    Marks {
+        lip_top: v3(0.0, 1.6135, 0.166), lip_middle: v3(0.0, 1.6032, 0.160), lip_bottom: v3(0.0, 1.5935, 0.161)
+        mouth_corner: v3(0.0252, 1.605, 0.148), nose: v3(0.0, 1.635, 0.174), cheek: v3(0.038, 1.634, 0.145), ear: v3(0.088, 1.662, 0.041)
+    }
+}
+
+test "lip colour covers the lips and nothing else" {
+    let m = face_marks()
+    assert lip_cover(m, v3(0.0, 1.598, 0.162)) == 1.0
+    assert lip_cover(m, v3(0.005, 1.610, 0.165)) == 1.0
+    assert lip_cover(m, v3(0.0, 1.585, 0.155)) == 0.0 // chin
+    assert lip_cover(m, m.nose) == 0.0
+    assert lip_cover(m, v3(0.030, 1.605, 0.146)) == 0.0 // past the corner
+}
+
+test "lips match on both sides" {
+    let m = face_marks()
+    for i in 0..25 {
+        let x = i.to_f64() * 0.001
+        assert lip_cover(m, v3(x, 1.611, 0.16)) == lip_cover(m, v3(-x, 1.611, 0.16))
+    }
+}
+
+test "a nail covers only its own side of the finger" {
+    let n = Nail {
+        root: v3(0.0, 0.0, 0.0), along: v3(0.0, 0.0, 1.0), across: v3(1.0, 0.0, 0.0), up: v3(0.0, 1.0, 0.0)
+        long: 0.02, wide: 0.005, start: 0.4, end: 0.9
+    }
+    assert n.place(v3(0.0, 0.004, 0.013)).0 == 1.0
+    assert n.place(v3(0.0, -0.004, 0.013)).0 == 0.0
+    assert n.place(v3(0.0, 0.004, 0.002)).0 == 0.0
+}
+
+test "colour spreads past an edge and fills the rest" {
+    let image: Vec<u8> = Vec.filled(8 * 8 * 4, 0u8)
+    for c in 0..3 { image[(4 * 8 + 4) * 4 + c] = 9 }
+    image[(4 * 8 + 4) * 4 + 3] = 255
+    spread(mut image, 8, 1)
+    assert image[(4 * 8 + 5) * 4] == 9
+    assert image[0] == byte(BASE.x)
+    for i in 0..64 { assert image[i * 4 + 3] == 255 }
+}

@@ -311,7 +311,7 @@ pub fn lashes(b: Body) -> Strands {
 }
 
 /// The points of a lash strip that touch the lid, in order across the eye.
-priv fn lid_edge(strip: Vec<V3>, eye: V3) -> Vec<V3> {
+pub fn lid_edge(strip: Vec<V3>, eye: V3) -> Vec<V3> {
     let low: f64 = 100.0
     let high: f64 = -100.0
     for p in strip {

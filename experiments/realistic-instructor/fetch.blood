@@ -2,7 +2,7 @@
 namespace instructor
 
 const MPFB: str = "https://raw.githubusercontent.com/makehumancommunity/mpfb2/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/src/mpfb/data"
-const PACKS: str = "https://files.makehumancommunity.org"
+const FACES: str = "https://files.makehumancommunity.org/functional/faceunits01.zip"
 
 priv struct Wanted { sum: str, path: str }
 
@@ -52,17 +52,15 @@ pub fn fetch(assets: str, list: str) -> u64 needs { std.sys.Fs, std.sys.Process 
         for a in ["$MPFB/${w.path[5..]}", "-o", "$assets/${w.path}"] { args.push(a.clone()) }
     }
     if loose { curl(args)? }
-    for (pack, file) in [("faceunits01", "functional/faceunits01.zip"), ("skins01", "asset_packs/skins01/skins01_cc0.zip")] {
-        let inside = missing.filter { w => w.path.starts_with("$pack/") }
-        if inside.len() == 0 { continue }
-        let saved = "$assets/$pack.zip"
-        curl(["-fsSL", "--create-dirs", "--retry", "2", "$PACKS/$file", "-o", saved.clone()])?
+    let inside = missing.filter { w => w.path.starts_with("faceunits01/") }
+    if inside.len() > 0 {
+        let saved = "$assets/faceunits01.zip"
+        curl(["-fsSL", "--create-dirs", "--retry", "2", FACES, "-o", saved.clone()])?
         // curl can report success after a refused download, so look for the file.
-        if !(std.sys.Fs.exists(saved) ?? false) { fail BadAsset { what: "cannot download $PACKS/$file" } }
-        let bytes = read(assets, "$pack.zip")?
-        let limits = zip.Options { max_archive_bytes: 1_073_741_824, max_inflated_bytes: 4_294_967_296, ..zip.Options.default() }
+        if !(std.sys.Fs.exists(saved) ?? false) { fail BadAsset { what: "cannot download $FACES" } }
+        let bytes = read(assets, "faceunits01.zip")?
         for w in inside {
-            let data = try { zip.Archive.from_bytes_with(bytes, limits)?.bytes(w.path[(pack.len() + 1)..], limits)? } catch {
+            let data = try { zip.Archive.from_bytes(bytes)?.bytes(w.path["faceunits01/".len()..], zip.Options.default())? } catch {
                 e => fail BadAsset { what: "cannot unpack ${w.path}: $e" }
             }
             save(assets, w.path, data)?

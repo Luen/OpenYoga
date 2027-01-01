@@ -18,6 +18,19 @@ pub struct Body {
     pub eyes: [(V3, f64); 2]
     /// Upper and lower lash lines for each eye, running along the eyelids.
     pub lash_lines: Vec<Vec<V3>>
+    pub marks: Marks
+}
+
+/// Points on her face, for painting. Those off the middle are on her left.
+@derive(Copy)
+pub struct Marks {
+    pub lip_top: V3
+    pub lip_middle: V3
+    pub lip_bottom: V3
+    pub mouth_corner: V3
+    pub nose: V3
+    pub cheek: V3
+    pub ear: V3
 }
 
 pub fn Body.joint(b: Body, name: str) -> u64 fails { BadAsset } {
@@ -299,7 +312,13 @@ pub fn Body.make(assets: str, shape: Shape, details: Vec<Target>) -> Body needs 
             lash_lines.push(points_of(obj.group("helper-$side-eyelashes-$part")?).map { i => skin.points[i] })
         }
     }
+    let at = skin.points.view_of()
+    let marks = Marks {
+        lip_top: at[362].lerp(at[455], 0.5), lip_middle: at[493], lip_bottom: at[496].lerp(at[492], 0.65)
+        mouth_corner: at[7189], nose: at[5054], cheek: at[11764], ear: at[12038]
+    }
     Body {
+        marks
         tights: skin.part(obj.group("helper-tights")?)
         eyes: [ball(skin.points, obj.group("helper-l-eye")?), ball(skin.points, obj.group("helper-r-eye")?)]
         lash_lines, joints, skin

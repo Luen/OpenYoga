@@ -23,8 +23,8 @@ blood run --release -- fetch assets assets.sha256
 blood run --release -- build assets out
 ```
 
-`fetch` downloads about 115 MB,
-checks every file against `assets.sha256`, and keeps about 15 MB. The build takes
+`fetch` downloads about 11 MB,
+checks every file against `assets.sha256`, and keeps them in `assets`. The build takes
 a few seconds, and stops if the front knee misses its 101° target or the feet
 slide.
 
@@ -52,6 +52,7 @@ For a close-up of the face, create an empty file at
 | `body.blood` | Body, skeleton, and bone weights. The only file that knows about MakeHuman |
 | `clothes.blood` | Our own tank top and leggings |
 | `eyes.blood` | Our own eyeballs and painted iris |
+| `skin.blood` | Our own skin: tone, blush, freckles, lips, and nails |
 | `hair.blood` | Our own hair, eyebrows, and eyelashes |
 | `warrior2.blood` | Movement and timing |
 | `mesh.blood`, `linear.blood` | Smoothing, cutting, file output, and maths |
@@ -65,11 +66,10 @@ changing either.
 
 | Part | Source |
 |---|---|
-| Clothes, eyes, brows, lashes, hair, movement, scene | Made by our own code |
+| Skin, clothes, eyes, brows, lashes, hair, movement, scene | Made by our own code |
 | Body shape, skeleton, and bone weights | MakeHuman, adjusted to our own proportions and face |
-| Skin texture | MakeHuman community |
 
-Replace the borrowed parts when we can make our own just as realistic. A new body
+Replace the borrowed part when we can make our own just as realistic. A new body
 only needs to fill in the `Body` type in `body.blood`.
 
 ## Asset records
@@ -80,11 +80,9 @@ Downloaded on 31 December 2026.
 |---|---|---|---|---|
 | Base mesh, skeleton, bone weights, and body shapes | MakeHuman | [MPFB](https://github.com/makehumancommunity/mpfb2) v2.0.18, commit `d0a32e5` | CC0 (its code is GPLv3, and we use none of it) | Combined into one body, chest detail removed, smoothed |
 | Expression shapes `faceunits01` | MakeHuman community | [Pack](https://files.makehumancommunity.org/functional/faceunits01.zip) | Listed as CC0 | Mixed into a slight smile |
-| [Skin](http://www.makehumancommunity.org/node/1579) `onlytheghosts_middle_aged_eurasian_female` | OnlyTheGhosts | [`skins01` pack](https://static.makehumancommunity.org/assets/assetpacks.html) | Pack listed as CC0; no licence text in the item's own files | Darkened beneath the hair |
 
 The way body shapes are combined, and the table that closes the chest surface in
 `body.blood`, follow [Anny](https://github.com/naver/anny) by NAVER, commit
 `8f35dc2` (Apache-2.0). Anny itself is not used.
 
-Confirm the skin's licence with MakeHuman before publishing anything made from
-it. This code has no licence of its own until the project chooses one.
+This code has no licence of its own until the project chooses one.
