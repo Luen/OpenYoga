@@ -160,11 +160,33 @@ without a licence and the person's permission. Real yoga videos show:
 - **Neutral light and plain colours.** A warm tint over everything looks like an
   advert. Dark leggings and a muted top look more ordinary than bright ones.
 - **Anatomy that changes.** Shoulder blades, collarbones, elbows, and tendons show
-  and shift. Ours are still smooth tubes.
+  and shift. Ours now show, but do not shift yet.
 - **Weight.** Hands, thighs, and feet flatten where they press. Ours barely do.
 - **Uneven movement.** People move, stop, and adjust. Ours glides evenly. A yoga
   teacher must review the movement before it changes.
 - **Uneven faces.** Real faces are relaxed and not symmetrical.
+
+### Our own body
+
+Her body below the neck is made in Blood from the inside out: joints, then
+bones and muscles, then skin. What we learned:
+
+- **Model what is underneath.** Bones and muscles are simple solid shapes that
+  blend together. Collarbones, elbows, and tendons then appear in the right places.
+- **Bare anatomy looks like wire.** Sink bones below the surface, then soften the
+  skin. Hands and feet need less softening than the torso.
+- **Sculpt in clay.** Clay pictures take seconds, and faults show without colour.
+- **Keep skin fine.** A 3 mm mesh made hands lumpy. We use 2 mm.
+- **Skin must follow its own side.** When 2% of one knee followed the other leg,
+  a bump appeared in a wide stance.
+- **Give joints room to bend.** A short handover between bones pinches the knee.
+- **Fit clothes to the real body.** Push cloth out wherever it is too close, then
+  pull straps tight so they bridge hollows. Otherwise collarbones cut through.
+- **Keep the body plain.** It is complete under the clothes, like a shop mannequin.
+  Leave out intimate detail, and always show her dressed.
+
+Still to do: our own head, a faint line at the neck join, and muscles that shift
+as she moves.
 
 ### Making close-ups hold up
 
@@ -212,5 +234,5 @@ without a licence and the person's permission. Real yoga videos show:
 Still to improve: the face close up. A yoga teacher has not reviewed the
 movement. Questions for them are in [the review sheet](../reviews/warrior-2.md).
 
-MakeHuman data with Bloodshot is the leading option, but no production tool has been
+Our own body with Bloodshot is the leading option, but no production tool has been
 chosen. Blender remains the fallback for hair and clothing.

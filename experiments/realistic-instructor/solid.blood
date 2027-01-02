@@ -1,0 +1,149 @@
+/// Solid shapes that blend together, used to sculpt a body from its anatomy.
+///
+/// Every shape answers one question: how far is this point from the surface?
+/// Distances are in metres and are negative inside.
+namespace instructor
+
+/// One slice through a limb or the torso: its centre, and how far it reaches
+/// outwards, inwards, forwards, and backwards. `square` is 2 for an ellipse, and
+/// more for a boxier slice.
+@derive(Copy)
+pub struct Slice {
+    pub t: f64, pub side: f64, pub ahead: f64
+    pub out: f64, pub inn: f64, pub front: f64, pub back: f64
+    pub square: f64
+}
+
+/// A smooth tube through `slices`. It starts at `at` and runs along `way`.
+pub struct Tube { pub at: V3, pub side: V3, pub way: V3, pub ahead: V3, pub slices: Vec<Slice>, pub blend: f64 }
+
+/// A tube along `way`. Each row of numbers is one `Slice`, in the order of its
+/// fields. `side` and `front` say which way its slices face.
+pub fn Tube.new(at: V3, way: V3, side: V3, front: V3, blend: f64, rows: Vec<[f64; 8]>) -> Tube {
+    let f = Rot.frame(way, side)
+    let slices: Vec<Slice> = []
+    for r in rows { slices.push(Slice { t: r[0], side: r[1], ahead: r[2], out: r[3], inn: r[4], front: r[5], back: r[6], square: r[7] }) }
+    Tube { at, side: f.y, way: f.x, ahead: f.z.mul(if f.z.dot(front) < 0.0 { -1.0 } else { 1.0 }), slices: move slices, blend }
+}
+
+priv fn cubic(a: f64, b: f64, c: f64, d: f64, t: f64, low: f64, high: f64) -> f64 {
+    let m = (c - a) * low
+    let n = (d - b) * high
+    let u = t * t
+    let v = u * t
+    b * (2.0 * v - 3.0 * u + 1.0) + m * (v - 2.0 * u + t) + c * (3.0 * u - 2.0 * v) + n * (v - u)
+}
+
+/// The slice at `t`, eased smoothly between the ones on each side.
+priv fn Tube.slice(s: Tube, t: f64) -> Slice {
+    let last = s.slices.len() - 1
+    let k: u64 = 0
+    while k + 2 <= last && s.slices[k + 1].t < t { k += 1 }
+    let a = s.slices[if k == 0 { 0 } else { k - 1 }]
+    let b = s.slices[k]
+    let c = s.slices[k + 1]
+    let d = s.slices[std.num.min(k + 2, last)]
+    let step = c.t - b.t
+    let x = (t - b.t) / step
+    let low = step / std.f64.max(c.t - a.t, 1.0e-9)
+    let high = step / std.f64.max(d.t - b.t, 1.0e-9)
+    Slice {
+        t, side: cubic(a.side, b.side, c.side, d.side, x, low, high), ahead: cubic(a.ahead, b.ahead, c.ahead, d.ahead, x, low, high)
+        out: cubic(a.out, b.out, c.out, d.out, x, low, high), inn: cubic(a.inn, b.inn, c.inn, d.inn, x, low, high)
+        front: cubic(a.front, b.front, c.front, d.front, x, low, high), back: cubic(a.back, b.back, c.back, d.back, x, low, high)
+        square: b.square + (c.square - b.square) * x
+    }
+}
+
+pub fn Tube.far(s: Tube, p: V3) -> f64 {
+    let q = p.sub(s.at)
+    let along = q.dot(s.way)
+    let t = std.f64.clamp(along, s.slices[0].t, s.slices[s.slices.len() - 1].t)
+    let c = s.slice(t)
+    let x = q.dot(s.side) - c.side
+    let z = q.dot(s.ahead) - c.ahead
+    let u = std.f64.abs(x) / (if x > 0.0 { c.out } else { c.inn })
+    let w = std.f64.abs(z) / (if z > 0.0 { c.front } else { c.back })
+    let rho = if c.square < 2.01 { std.f64.sqrt(u * u + w * w) } else { std.f64.pow(std.f64.pow(u, c.square) + std.f64.pow(w, c.square), 1.0 / c.square) }
+    let thin = std.f64.min(std.f64.min(c.out, c.inn), std.f64.min(c.front, c.back))
+    // Past its end a tube closes with a rounded cap.
+    let over = along - t
+    let cap = over / thin
+    let size = std.f64.sqrt(rho * rho + cap * cap)
+    let radial = std.f64.sqrt(x * x + z * z + over * over)
+    if size < 0.05 { -thin } else { radial - radial / size }
+}
+
+/// A muscle, bone, or hollow: a rod from `a` to `b` that can swell in the middle
+/// and be flattened along `press`.
+@derive(Copy)
+pub struct Rod {
+    pub a: V3, pub b: V3, pub ra: f64, pub rb: f64
+    pub belly: f64 = 0.0
+    pub press: V3 = V3 { x: 0.0, y: 0.0, z: 1.0 }
+    pub flat: f64 = 1.0
+    /// How far it blends into what is already there, in metres.
+    pub blend: f64 = 0.01
+    /// Cut this shape away instead of adding it.
+    pub carve: bool = false
+    /// Part of the same bone as the next rod, so the two meet without a lump.
+    pub chain: bool = false
+}
+
+pub fn Rod.far(r: Rod, p: V3) -> f64 {
+    let ab = r.b.sub(r.a)
+    let q = p.sub(r.a)
+    let t = std.f64.clamp(q.dot(ab) / std.f64.max(ab.dot(ab), 1.0e-12), 0.0, 1.0)
+    let o = q.sub(ab.mul(t))
+    let wide = r.ra + (r.rb - r.ra) * t + r.belly * 4.0 * t * (1.0 - t)
+    if r.flat == 1.0 { return o.size() - wide }
+    let c = o.dot(r.press)
+    let size = std.f64.sqrt(std.f64.max(0.0, o.dot(o) - c * c) + c * c / r.flat / r.flat)
+    (size - wide) * r.flat
+}
+
+/// The nearer of two distances, with a smooth join `k` metres wide.
+pub fn join(a: f64, b: f64, k: f64) -> f64 {
+    let h = std.f64.max(k - std.f64.abs(a - b), 0.0) / k
+    std.f64.min(a, b) - h * h * h * k / 6.0
+}
+
+/// Tubes give the overall form, and rods add anatomy in the order listed. Both
+/// describe her left side and the middle; the right side mirrors them. `puff`
+/// moves the whole surface outwards.
+pub struct Solid { pub tubes: Vec<Tube>, pub rods: Vec<Rod>, pub reach: Vec<(V3, f64)> = [], pub puff: f64 = 0.0 }
+
+/// Work out how far each rod can matter, so distant ones can be skipped.
+pub fn Solid.ready(mut s: Solid) {
+    s.reach = s.rods.map { r =>
+        (r.a.lerp(r.b, 0.5), r.b.sub(r.a).size() * 0.5 + std.f64.max(r.ra, r.rb) + std.f64.max(r.belly, 0.0) + r.blend / r.flat)
+    }
+}
+
+pub fn Solid.far(s: Solid, at: V3) -> f64 {
+    let p = v3(std.f64.abs(at.x), at.y, at.z)
+    let d: f64 = 10.0
+    for t in s.tubes { d = join(d, t.far(p), t.blend) }
+    let held: f64 = 10.0
+    for i in 0..s.rods.len() {
+        let (middle, size) = s.reach[i]
+        let away = p.sub(middle).size() - size
+        // A far rod changes nothing here.
+        let r = s.rods[i]
+        if away * r.flat > std.f64.max(d, 0.0) + 0.001 && held == 10.0 { continue }
+        if r.chain { held = std.f64.min(held, r.far(p)); continue }
+        let far = std.f64.min(held, r.far(p))
+        held = 10.0
+        d = if r.carve { -join(-d, far, r.blend) } else { join(d, far, r.blend) }
+    }
+    d - s.puff
+}
+
+/// Outward direction of the surface near `p`.
+pub fn Solid.slope(s: Solid, p: V3, step: f64) -> V3 {
+    let a = v3(1.0, -1.0, -1.0)
+    let b = v3(-1.0, -1.0, 1.0)
+    let c = v3(-1.0, 1.0, -1.0)
+    let d = v3(1.0, 1.0, 1.0)
+    a.mul(s.far(p.add(a.mul(step)))).add(b.mul(s.far(p.add(b.mul(step))))).add(c.mul(s.far(p.add(c.mul(step))))).add(d.mul(s.far(p.add(d.mul(step))))).unit()
+}

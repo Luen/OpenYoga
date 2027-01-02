@@ -1,7 +1,7 @@
-/// The instructor's body, shaped from MakeHuman's open base mesh.
+/// The `Body` type, and a body shaped from MakeHuman's open base mesh.
 ///
-/// This is the only file that knows about MakeHuman. Everything else needs just
-/// a `Body`, so a body of our own can replace it later.
+/// This is the only file that reads MakeHuman. Only the head is shown, because
+/// `graft.blood` puts it on our own body. Our own head can replace it later.
 namespace instructor
 
 pub struct BadAsset { pub what: str }
@@ -19,6 +19,19 @@ pub struct Body {
     /// Upper and lower lash lines for each eye, running along the eyelids.
     pub lash_lines: Vec<Vec<V3>>
     pub marks: Marks
+    /// A simpler skin for fitting clothes. Empty if `skin` itself is simple.
+    pub form: Mesh = Mesh { bones: 0 }
+    /// Centre of the skull, if it is already known.
+    pub skull: Option<V3> = .None
+}
+
+/// Joints without any skin, for working out measurements.
+pub fn Body.bones_only(joints: Vec<Joint>) -> Body {
+    let none = v3(0.0, 0.0, 0.0)
+    Body {
+        joints: joints.clone(), skin: Mesh { bones: 0 }, tights: Mesh { bones: 0 }, eyes: [(none, 0.0), (none, 0.0)], lash_lines: []
+        marks: Marks { lip_top: none, lip_middle: none, lip_bottom: none, mouth_corner: none, nose: none, cheek: none, ear: none }
+    }
 }
 
 /// Points on her face, for painting. Those off the middle are on her left.

@@ -1,0 +1,293 @@
+/// Our own body, described from the inside out: joints, then the form of each
+/// part, then the bones, muscles, and tendons that show through the skin.
+///
+/// No other model was measured or traced. The proportions follow ordinary
+/// adult anatomy for a woman about 1.72 m tall. Metres, Y up, facing +Z. She
+/// stands with her arms held out and down, palms facing in.
+namespace instructor
+
+/// Joint centres on her left side and the middle.
+@derive(Copy)
+pub struct Frame {
+    pub hip: V3, pub knee: V3, pub ankle: V3
+    pub collar: V3, pub point: V3, pub shoulder: V3, pub elbow: V3, pub wrist: V3
+    /// Directions at the hand: along the fingers, out of its back, and to the thumb.
+    pub along: V3, pub back: V3, pub thumb: V3
+}
+
+pub const UPPER_ARM: f64 = 0.285
+pub const FOREARM: f64 = 0.242
+
+pub fn Frame.new() -> Frame {
+    let shoulder = v3(0.163, 1.392, -0.012)
+    let arm = v3(0.770, -0.638, 0.030).unit()
+    let elbow = shoulder.add(arm.mul(UPPER_ARM))
+    // A relaxed elbow bends a little, and the forearm angles away from her side.
+    let fore = v3(0.760, -0.630, 0.150).unit()
+    let wrist = elbow.add(fore.mul(FOREARM))
+    let f = Rot.frame(fore, v3(0.64, 0.77, 0.0))
+    Frame {
+        hip: v3(0.090, 0.905, 0.000), knee: v3(0.098, 0.490, -0.008), ankle: v3(0.102, 0.078, -0.012)
+        collar: v3(0.020, 1.400, 0.034), point: v3(0.174, 1.424, -0.014), shoulder, elbow, wrist
+        along: f.x, back: f.y, thumb: f.z.mul(if f.z.z > 0.0 { 1.0 } else { -1.0 })
+    }
+}
+
+/// A point in the upper arm: `t` runs from 0 at the shoulder to 1 at the elbow,
+/// then `out` is away from her body and `ahead` is towards the front.
+pub fn Frame.arm(f: Frame, t: f64, out: f64, ahead: f64) -> V3 {
+    let way = f.elbow.sub(f.shoulder).unit()
+    let outer = Rot.frame(way, v3(0.64, 0.77, 0.0)).y
+    f.shoulder.add(way.mul(t * UPPER_ARM)).add(outer.mul(out)).add(f.thumb.mul(ahead))
+}
+/// A point in the forearm: `t` runs from 0 at the elbow to 1 at the wrist, then
+/// `back` is towards the back of the hand and `thumb` is towards the thumb.
+pub fn Frame.fore(f: Frame, t: f64, back: f64, thumb: f64) -> V3 {
+    f.elbow.add(f.along.mul(t * FOREARM)).add(f.back.mul(back)).add(f.thumb.mul(thumb))
+}
+
+/// A point in the hand: along the fingers, towards the thumb, out of the back.
+pub fn Frame.hand(f: Frame, along: f64, thumb: f64, back: f64) -> V3 {
+    f.wrist.add(f.along.mul(along)).add(f.thumb.mul(thumb)).add(f.back.mul(back))
+}
+
+/// The joints of one finger or the thumb (1), from the knuckle to the tip.
+pub fn Frame.finger(f: Frame, n: u64) -> [V3; 4] {
+    if n == 1 { return [f.hand(0.016, 0.022, -0.008), f.hand(0.054, 0.047, -0.017), f.hand(0.083, 0.061, -0.021), f.hand(0.110, 0.069, -0.023)] }
+    let knuckle: [f64; 3] = [[0.092f64, 0.0285, 0.088], [0.096, 0.0085, 0.099], [0.091, -0.0110, 0.091], [0.082, -0.0285, 0.071]][n - 2]
+    let fan: f64 = [0.085f64, 0.015, -0.050, -0.130][n - 2]
+    let out: [V3; 4] = [f.wrist; 4]
+    out[0] = f.hand(knuckle[0], knuckle[1], 0.000)
+    for k in 0..3 {
+        // Relaxed fingers curl slightly towards the palm.
+        let curl = 0.05 + 0.07 * k.to_f64()
+        let way = f.along.add(f.thumb.mul(fan)).unit().mul(std.f64.cos(curl)).sub(f.back.mul(std.f64.sin(curl)))
+        let share: f64 = [0.46f64, 0.29, 0.25][k]
+        out[k + 1] = out[k].add(way.mul(knuckle[2] * share))
+    }
+    out
+}
+
+/// The joints of one toe (1 is the big toe), from the ball of the foot to the tip.
+pub fn Frame.toe(f: Frame, n: u64) -> [V3; 2] {
+    let at: [f64; 6] = [
+        [-0.024f64, 0.019, 0.142, -0.027, 0.0130, 0.187], [-0.003, 0.018, 0.150, -0.004, 0.0095, 0.186], [0.013, 0.017, 0.144, 0.014, 0.0090, 0.177],
+        [0.027, 0.016, 0.134, 0.029, 0.0085, 0.163], [0.039, 0.015, 0.120, 0.042, 0.0080, 0.145],
+    ][n - 1]
+    [v3(f.ankle.x + at[0], at[1], f.ankle.z + at[2]), v3(f.ankle.x + at[3], at[4], f.ankle.z + at[5])]
+}
+
+/// Her whole body below the head.
+pub fn anatomy() -> Solid {
+    let f = Frame.new()
+    let up = v3(0.0, 1.0, 0.0)
+    let left = v3(1.0, 0.0, 0.0)
+    let ahead = v3(0.0, 0.0, 1.0)
+    let s = Solid { tubes: [], rods: [] }
+
+    // Torso. Columns: height, centre (side, ahead), then reach out, in, front, back.
+    s.tubes.push(Tube.new(v3(0.0, 0.0, 0.0), up, left, ahead, 0.03, [
+        [0.840, 0.0, -0.005, 0.150, 0.150, 0.070, 0.085, 2.2], [0.890, 0.0, -0.005, 0.176, 0.176, 0.083, 0.112, 2.2]
+        [0.945, 0.0, -0.005, 0.170, 0.170, 0.092, 0.104, 2.3], [1.000, 0.0, -0.005, 0.150, 0.150, 0.092, 0.082, 2.3]
+        [1.065, 0.0, -0.005, 0.127, 0.127, 0.084, 0.072, 2.2], [1.120, 0.0, -0.006, 0.126, 0.126, 0.083, 0.078, 2.2]
+        [1.190, 0.0, -0.008, 0.136, 0.136, 0.086, 0.088, 2.2], [1.260, 0.0, -0.012, 0.144, 0.144, 0.086, 0.094, 2.3]
+        [1.320, 0.0, -0.016, 0.143, 0.143, 0.078, 0.092, 2.3], [1.365, 0.0, -0.018, 0.130, 0.130, 0.066, 0.080, 2.3]
+        [1.400, 0.0, -0.020, 0.095, 0.095, 0.052, 0.066, 2.1], [1.425, 0.0, -0.022, 0.060, 0.060, 0.042, 0.056, 2.0]
+    ]))
+    // Neck, leaning forwards.
+    s.tubes.push(Tube.new(v3(0.0, 1.400, -0.022), v3(0.0, 1.0, 0.13), left, ahead, 0.045, [
+        [0.000, 0.0, 0.000, 0.062, 0.062, 0.050, 0.056, 2.0], [0.040, 0.0, 0.000, 0.054, 0.054, 0.048, 0.052, 2.0]
+        [0.090, 0.0, 0.000, 0.051, 0.051, 0.048, 0.050, 2.0], [0.150, 0.0, 0.002, 0.052, 0.052, 0.050, 0.054, 2.0]
+    ]))
+    // Leg, from hip to ankle.
+    s.tubes.push(Tube.new(v3(0.0, 0.900, 0.0), v3(0.0, -1.0, 0.0), left, ahead, 0.035, [
+        [0.000, 0.090, 0.000, 0.084, 0.078, 0.082, 0.096, 2.0], [0.080, 0.091, 0.002, 0.083, 0.078, 0.082, 0.090, 2.0]
+        [0.160, 0.093, 0.006, 0.076, 0.071, 0.078, 0.076, 2.0], [0.280, 0.095, 0.010, 0.064, 0.060, 0.068, 0.061, 2.0]
+        [0.370, 0.097, 0.012, 0.053, 0.052, 0.055, 0.049, 2.0], [0.415, 0.098, 0.010, 0.050, 0.051, 0.053, 0.047, 2.2]
+        [0.465, 0.098, 0.003, 0.047, 0.047, 0.045, 0.052, 2.0], [0.540, 0.099, -0.004, 0.049, 0.047, 0.044, 0.060, 2.0]
+        [0.620, 0.100, -0.006, 0.045, 0.042, 0.042, 0.055, 2.0], [0.700, 0.101, -0.008, 0.035, 0.033, 0.036, 0.043, 2.0]
+        [0.770, 0.102, -0.011, 0.029, 0.028, 0.031, 0.034, 2.0], [0.825, 0.102, -0.012, 0.030, 0.029, 0.033, 0.034, 2.0]
+    ]))
+    // Foot, from heel to ball.
+    let foot = v3(f.ankle.x, 0.0, f.ankle.z - 0.046)
+    s.tubes.push(Tube.new(foot, ahead, left, up, 0.022, [
+        [0.000, 0.000, 0.028, 0.023, 0.023, 0.026, 0.026, 2.1], [0.030, 0.000, 0.032, 0.029, 0.028, 0.044, 0.030, 2.2]
+        [0.065, 0.001, 0.034, 0.030, 0.029, 0.050, 0.031, 2.2], [0.100, 0.003, 0.033, 0.033, 0.030, 0.040, 0.029, 2.2]
+        [0.140, 0.006, 0.027, 0.039, 0.037, 0.028, 0.025, 2.3], [0.172, 0.006, 0.021, 0.042, 0.043, 0.020, 0.020, 2.5]
+        [0.190, 0.006, 0.018, 0.039, 0.042, 0.014, 0.016, 2.5]
+    ]))
+    // Upper arm. Outwards is the side facing up and away from her body.
+    let arm = f.elbow.sub(f.shoulder).unit()
+    let outer = v3(0.64, 0.77, 0.0)
+    s.tubes.push(Tube.new(f.shoulder, arm, outer, f.thumb, 0.030, [
+        [0.000, 0.000, 0.000, 0.036, 0.040, 0.040, 0.042, 2.0], [0.060, 0.000, 0.000, 0.038, 0.040, 0.041, 0.043, 2.0]
+        [0.120, 0.000, 0.000, 0.036, 0.037, 0.039, 0.041, 2.0], [0.180, 0.000, 0.000, 0.033, 0.034, 0.037, 0.037, 2.0]
+        [0.235, 0.000, 0.000, 0.032, 0.034, 0.033, 0.032, 2.0], [0.285, 0.000, 0.000, 0.034, 0.036, 0.029, 0.030, 2.2]
+    ]))
+    // Forearm. It is round near the elbow and flat at the wrist.
+    s.tubes.push(Tube.new(f.elbow, f.along, f.back, f.thumb, 0.018, [
+        [0.000, 0.000, 0.000, 0.033, 0.034, 0.029, 0.030, 2.1], [0.045, 0.000, 0.002, 0.034, 0.033, 0.035, 0.033, 2.0]
+        [0.090, 0.000, 0.002, 0.030, 0.030, 0.034, 0.031, 2.0], [0.140, 0.000, 0.001, 0.0245, 0.0245, 0.030, 0.028, 2.0]
+        [0.190, 0.000, 0.000, 0.0195, 0.0200, 0.027, 0.026, 2.1], [0.242, 0.000, 0.000, 0.0175, 0.0185, 0.0275, 0.0265, 2.3]
+    ]))
+    // Palm.
+    s.tubes.push(Tube.new(f.wrist, f.along, f.back, f.thumb, 0.012, [
+        [0.000, 0.000, 0.000, 0.0170, 0.0180, 0.0270, 0.0260, 2.3], [0.022, 0.000, 0.000, 0.0150, 0.0170, 0.0290, 0.0300, 2.4]
+        [0.050, 0.000, 0.000, 0.0130, 0.0150, 0.0340, 0.0360, 2.6], [0.078, 0.000, 0.000, 0.0110, 0.0125, 0.0365, 0.0365, 2.8]
+        [0.092, 0.000, 0.000, 0.0085, 0.0095, 0.0345, 0.0330, 2.8]
+    ]))
+
+    torso_detail(f, mut s.rods)
+    arm_detail(f, mut s.rods)
+    hand_detail(f, mut s.rods)
+    foot_detail(f, mut s.rods)
+    s.ready()
+    s
+}
+
+/// Collarbones, neck, shoulders, chest, and back.
+priv fn torso_detail(f: Frame, mut r: Vec<Rod>) {
+    // Trapezius: the slope from neck to shoulder, then down the back.
+    r.push(Rod { a: v3(0.020, 1.486, -0.046), b: v3(0.148, 1.404, -0.028), ra: 0.030, rb: 0.022, blend: 0.055 })
+    r.push(Rod { a: v3(0.045, 1.388, -0.050), b: v3(0.135, 1.362, -0.042), ra: 0.042, rb: 0.034, blend: 0.055 })
+    // The bulk under the collarbone that joins chest, back, and arm.
+    r.push(Rod { a: v3(0.055, 1.352, -0.010), b: v3(0.150, 1.376, -0.010), ra: 0.054, rb: 0.041, blend: 0.055 })
+    // Deltoid: three parts cap the shoulder.
+    let low = f.shoulder.lerp(f.elbow, 0.44)
+    for (x, y, z) in [(0.160f64, 1.398f64, 0.018f64), (0.172f64, 1.400f64, -0.010f64), (0.158f64, 1.394f64, -0.038f64)] {
+        r.push(Rod { a: v3(x, y, z), b: low.add(v3(0.008, 0.008, 0.0)), ra: 0.019, rb: 0.012, belly: 0.012, blend: 0.032 })
+    }
+    // Chest muscle, from breastbone to arm, and a plain chest under her top.
+    r.push(Rod { a: v3(0.050, 1.325, 0.036), b: v3(0.160, 1.366, 0.012), ra: 0.030, rb: 0.020, belly: 0.004, flat: 0.75, blend: 0.06 })
+    r.push(Rod { a: v3(0.078, 1.272, 0.030), b: v3(0.082, 1.228, 0.036), ra: 0.050, rb: 0.056, blend: 0.07 })
+    // The back edge of the armpit.
+    r.push(Rod { a: v3(0.108, 1.120, -0.030), b: v3(0.166, 1.345, -0.036), ra: 0.018, rb: 0.022, blend: 0.055 })
+    // Shoulder blade: its inner edge, its lower tip, and the ridge across the top.
+    r.push(Rod { a: v3(0.068, 1.352, -0.084), b: v3(0.082, 1.238, -0.092), ra: 0.018, rb: 0.016, flat: 0.7, blend: 0.035 })
+    r.push(Rod { a: v3(0.072, 1.364, -0.086), b: f.point.add(v3(-0.014, -0.006, -0.018)), ra: 0.009, rb: 0.009, blend: 0.026 })
+    // The collarbone curves forwards, then back to the point of the shoulder.
+    let bend = v3(0.076, 1.408, 0.0335)
+    let turn = v3(0.126, 1.415, 0.0120)
+    r.push(Rod { a: f.collar, b: bend, ra: 0.0085, rb: 0.0068, blend: 0.016, chain: true })
+    r.push(Rod { a: bend, b: turn, ra: 0.0068, rb: 0.0066, blend: 0.016, chain: true })
+    r.push(Rod { a: turn, b: f.point, ra: 0.0066, rb: 0.0080, blend: 0.016 })
+    // Neck muscle from behind the ear to the breastbone.
+    r.push(Rod { a: v3(0.046, 1.560, -0.006), b: v3(0.015, 1.412, 0.030), ra: 0.012, rb: 0.0060, belly: 0.001, blend: 0.020 })
+    // Windpipe, and the notch at the base of the throat.
+    r.push(Rod { a: v3(0.0, 1.520, 0.030), b: v3(0.0, 1.425, 0.018), ra: 0.013, rb: 0.010, blend: 0.020 })
+    r.push(Rod { a: v3(0.0, 1.426, 0.046), b: v3(0.0, 1.412, 0.048), ra: 0.007, rb: 0.005, blend: 0.016, carve: true })
+}
+
+priv fn arm_detail(f: Frame, mut r: Vec<Rod>) {
+    // Biceps in front and triceps behind.
+    r.push(Rod { a: f.arm(0.22, -0.004, 0.016), b: f.arm(0.92, -0.002, 0.012), ra: 0.016, rb: 0.008, belly: 0.011, blend: 0.016 })
+    r.push(Rod { a: f.arm(0.20, -0.006, -0.018), b: f.arm(0.86, 0.000, -0.012), ra: 0.018, rb: 0.010, belly: 0.008, blend: 0.018 })
+    // Bony points of the elbow.
+    r.push(Rod { a: f.arm(0.97, 0.0, -0.022), b: f.fore(0.10, 0.004, -0.020), ra: 0.0100, rb: 0.0080, blend: 0.012 })
+    r.push(Rod { a: f.arm(0.985, -0.026, -0.006), b: f.arm(1.0, -0.027, -0.006), ra: 0.0085, rb: 0.0085, blend: 0.018 })
+    r.push(Rod { a: f.arm(0.98, 0.024, -0.002), b: f.arm(1.0, 0.024, -0.002), ra: 0.0085, rb: 0.0085, blend: 0.018 })
+    // The hollow inside the elbow.
+    r.push(Rod { a: f.arm(0.98, -0.006, 0.040), b: f.arm(1.02, 0.008, 0.040), ra: 0.007, rb: 0.007, blend: 0.020, carve: true })
+    // The long muscle on the thumb side, and the two groups beside the bone.
+    r.push(Rod { a: f.arm(0.86, 0.022, 0.010), b: f.fore(0.62, 0.004, 0.018), ra: 0.012, rb: 0.007, belly: 0.008, blend: 0.014 })
+    r.push(Rod { a: f.fore(0.02, -0.016, 0.000), b: f.fore(0.66, -0.008, -0.006), ra: 0.013, rb: 0.007, belly: 0.008, blend: 0.014 })
+    r.push(Rod { a: f.fore(0.04, 0.016, -0.008), b: f.fore(0.66, 0.009, -0.004), ra: 0.012, rb: 0.006, belly: 0.007, blend: 0.014 })
+    // The end of the ulna: the bump on the little-finger side of the wrist.
+    r.push(Rod { a: f.fore(0.93, 0.0105, -0.0175), b: f.fore(0.965, 0.0110, -0.0180), ra: 0.0078, rb: 0.0078, blend: 0.009 })
+    r.push(Rod { a: f.fore(0.96, 0.002, 0.0200), b: f.fore(1.0, 0.000, 0.0200), ra: 0.0085, rb: 0.0085, blend: 0.010 })
+    // Two tendons inside the wrist.
+    for w in [0.0005f64, 0.0075f64] { r.push(Rod { a: f.fore(0.66, -0.0185, w), b: f.fore(1.0, -0.0175, w), ra: 0.0016, rb: 0.0024, blend: 0.0055 }) }
+}
+
+priv fn hand_detail(f: Frame, mut r: Vec<Rod>) {
+    // Pads at the base of the thumb and along the little-finger side.
+    r.push(Rod { a: f.hand(0.014, 0.014, -0.010), b: f.hand(0.056, 0.038, -0.015), ra: 0.0115, rb: 0.0095, belly: 0.005, blend: 0.012 })
+    r.push(Rod { a: f.hand(0.014, -0.019, -0.009), b: f.hand(0.066, -0.026, -0.006), ra: 0.0095, rb: 0.0075, belly: 0.003, blend: 0.012 })
+    // The cupped middle of the palm.
+    r.push(Rod { a: f.hand(0.040, 0.000, -0.026), b: f.hand(0.066, -0.004, -0.024), ra: 0.011, rb: 0.011, blend: 0.014, carve: true })
+    // Web of skin between the thumb and the hand.
+    r.push(Rod { a: f.hand(0.040, 0.030, -0.006), b: f.hand(0.066, 0.033, -0.006), ra: 0.010, rb: 0.006, blend: 0.016 })
+    for n in 1..=5 {
+        let j = f.finger(n)
+        let wide: f64 = [1.16f64, 1.0, 1.02, 0.96, 0.84][n - 1]
+        let size: [f64; 4] = if n == 1 { [0.0115, 0.0102, 0.0098, 0.0074] } else { [0.0093, 0.0084, 0.0075, 0.0062] }
+        for k in 0..3 {
+            r.push(Rod {
+                a: j[k], b: if k == 2 { j[3].sub(j[3].sub(j[2]).unit().mul(size[3] * wide)) } else { j[k + 1] }
+                ra: size[k] * (if n == 1 { 1.0 } else { wide }), rb: size[k + 1] * (if n == 1 { 1.0 } else { wide })
+                press: f.back, flat: 0.94, blend: 0.014, chain: k < 2
+            })
+        }
+        for k in 0..3 {
+            // Soft pads on the palm side.
+            let pad = j[k].lerp(j[k + 1], if k == 2 { 0.58 } else { 0.5 }).sub(f.back.mul(0.0020))
+            let way = j[k + 1].sub(j[k]).mul(0.20)
+            r.push(Rod { a: pad.sub(way), b: pad.add(way), ra: size[k + 1] * wide * 0.96, rb: size[k + 1] * wide * 0.93, blend: 0.006 })
+        }
+        // Joints are knobbly on the back of the finger.
+        for k in 1..3 { r.push(Rod { a: j[k].add(f.back.mul(0.0012)), b: j[k].add(f.back.mul(0.0013)), ra: size[k] * wide * 0.86, rb: size[k] * wide * 0.86, blend: 0.006 }) }
+        if n == 1 { continue }
+        // Knuckles, and the tendon that runs to each one.
+        r.push(Rod { a: j[0].add(f.back.mul(0.0042)), b: j[0].add(f.back.mul(0.0036)).sub(f.along.mul(0.004)), ra: 0.0074 * wide, rb: 0.0066 * wide, blend: 0.008 })
+        let wrist = f.hand(0.006, 0.0035 * (3.5 - n.to_f64()), 0.0145)
+        r.push(Rod { a: wrist, b: j[0].add(f.back.mul(0.0088)), ra: 0.0014, rb: 0.0020, blend: 0.0080 })
+        // Webs between fingers.
+        if n < 5 {
+            let next = f.finger(n + 1)
+            let w = j[0].lerp(j[1], 0.30).lerp(next[0].lerp(next[1], 0.34), 0.5)
+            r.push(Rod { a: w.sub(f.along.mul(0.012)), b: w.sub(f.along.mul(0.003)), ra: 0.0070, rb: 0.0045, blend: 0.006 })
+        }
+    }
+}
+
+priv fn foot_detail(f: Frame, mut r: Vec<Rod>) {
+    let a = f.ankle
+    // Ankle bones, and the hollows beside the tendon at the heel.
+    r.push(Rod { a: v3(a.x - 0.0235, 0.086, a.z + 0.002), b: v3(a.x - 0.0225, 0.100, a.z + 0.001), ra: 0.0105, rb: 0.0090, blend: 0.014 })
+    r.push(Rod { a: v3(a.x + 0.0245, 0.074, a.z - 0.008), b: v3(a.x + 0.0225, 0.094, a.z - 0.007), ra: 0.0100, rb: 0.0085, blend: 0.014 })
+    for x in [-0.030f64, 0.030f64] { r.push(Rod { a: v3(a.x + x, 0.120, a.z - 0.030), b: v3(a.x + x, 0.072, a.z - 0.032), ra: 0.009, rb: 0.009, blend: 0.020, carve: true }) }
+    r.push(Rod { a: v3(a.x, 0.190, a.z - 0.024), b: v3(a.x, 0.040, a.z - 0.040), ra: 0.0070, rb: 0.0100, blend: 0.022 })
+    // The arch.
+    r.push(Rod { a: v3(a.x - 0.040, 0.004, a.z + 0.030), b: v3(a.x - 0.040, 0.003, a.z + 0.085), ra: 0.008, rb: 0.007, blend: 0.026, carve: true })
+    // Ball of the foot.
+    r.push(Rod { a: v3(a.x - 0.020, 0.018, a.z + 0.118), b: v3(a.x - 0.022, 0.018, a.z + 0.140), ra: 0.0165, rb: 0.0160, blend: 0.016 })
+    for n in 1..=5 {
+        let t = f.toe(n)
+        let size: [f64; 3] = [[0.0125f64, 0.0115, 0.0108], [0.0082, 0.0070, 0.0074], [0.0078, 0.0066, 0.0070], [0.0074, 0.0062, 0.0067], [0.0072, 0.0062, 0.0066]][n - 1]
+        // Toes arch up, then press down at the tip.
+        let middle = t[0].lerp(t[1], 0.50).add(v3(0.0, if n == 1 { 0.000 } else { 0.0035 }, 0.0))
+        let end = t[1].sub(v3(0.0, 0.0, size[2]))
+        r.push(Rod { a: t[0], b: middle, ra: size[0], rb: size[1], blend: 0.008 })
+        r.push(Rod { a: middle, b: end, ra: size[1], rb: size[2], press: v3(0.0, 1.0, 0.0), flat: 0.88, blend: 0.0025 })
+        // Tendons over the top of the foot.
+        r.push(Rod { a: v3(a.x + 0.004, 0.072, a.z + 0.032), b: t[0].add(v3(0.0, size[0] * 0.80, -0.006)), ra: 0.0018, rb: 0.0018, blend: 0.008 })
+    }
+}
+
+/// Her body without arms or feet and 4 mm larger, for fitting clothes.
+pub fn bare_trunk() -> Solid {
+    let s = anatomy()
+    // The arms and feet are the tubes after the leg.
+    s.tubes = s.tubes.slice(0, 3)
+    let all: Vec<Rod> = []
+    torso_detail(Frame.new(), mut all)
+    // Rods 3 to 5 are the deltoid, which belongs to the arm.
+    s.rods = []
+    for i in 0..all.len() { if i < 3 || i > 5 { s.rods.push(all[i]) } }
+    s.puff = 0.004
+    s.ready()
+    s
+}
+
+/// Her skin below the head, at rest.
+pub fn rest_skin(s: Solid, step: f64) -> Mesh needs { std.tasks.Tasks } {
+    let m = s.wrap(v3(-0.72, -0.02, -0.18), v3(0.72, 1.60, 0.22), step)
+    let near = m.neighbours()
+    // Hands and feet have thin skin. The torso is softer.
+    let soft = m.points.map { p =>
+        let hand = ease((std.f64.abs(p.x) - 0.40) / 0.15)
+        1.0 - 0.65 * std.f64.max(hand, ease((0.14 - p.y) / 0.08))
+    }
+    m.soften(near, soft, 7)
+    m
+}

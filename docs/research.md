@@ -42,8 +42,9 @@ source code, and issue trackers.
 
 ### Realistic people
 
-CC0 MakeHuman body data, read by our own Blood code, worked best and did not need
-Blender. Skin, clothes, eyes, brows, lashes, and hair are our own. See
+CC0 MakeHuman body data, read by our own Blood code, was the best starting point
+and did not need Blender. We have since made our own body, skin, clothes, eyes,
+brows, lashes, and hair. Only the head is still MakeHuman's. See
 [Human models](agents/human-models.md) for every model considered, and [Realistic video](agents/realistic-video.md) for both tests, the
 method, and the problems we solved. You can
 [rebuild the realistic test](../experiments/realistic-instructor/README.md)

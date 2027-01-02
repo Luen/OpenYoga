@@ -1,0 +1,315 @@
+/// Joins our own body to a head, and works out how its skin follows its bones.
+///
+/// The head is still MakeHuman's until we have made our own. Everything below
+/// the join is ours.
+namespace instructor
+
+/// The skin ends here: a tilted cut, under the jaw and up behind the neck.
+/// Positive is the head's side.
+priv fn above_cut(p: V3) -> f64 { (p.y - 1.497 + 0.42 * p.z) / 1.0846 }
+const NECK_GAP: f64 = 0.0012
+
+/// A stretch of bone. Skin within `thick` of it belongs to it, and hands over
+/// to the next bone across about `spread` metres. `side` is 1 on her left, -1 on
+/// her right, and 0 in the middle.
+@derive(Copy)
+pub struct Link { bone: u64, a: V3, b: V3, thick: f64, spread: f64, deep: f64 = 1.0, side: f64 = 0.0 }
+
+priv fn Link.far(l: Link, p: V3) -> f64 {
+    let q = v3(p.x, p.y, l.a.z + (p.z - l.a.z) * l.deep)
+    let ab = l.b.sub(l.a)
+    let t = std.f64.clamp(q.sub(l.a).dot(ab) / std.f64.max(ab.dot(ab), 1.0e-12), 0.0, 1.0)
+    // Skin on one side never follows a limb on the other.
+    q.sub(l.a.lerp(l.b, t)).size() - l.thick + 4.0 * std.f64.max(0.0, -p.x * l.side)
+}
+
+/// Our own position for each joint, or none for joints in the head.
+priv fn place(f: Frame, name: str) -> Option<V3> {
+    let stem = if name.ends_with(".L") || name.ends_with(".R") { name[0..(name.len() - 2)].clone() } else { name.clone() }
+    let at: Option<V3> = match stem {
+        "root" => .Some(v3(0.0, f.hip.y, f.hip.z)), "pelvis" => .Some(v3(0.0, 0.918, 0.004))
+        "spine05" => .Some(v3(0.0, 0.918, -0.010)), "spine04" => .Some(v3(0.0, 0.995, -0.020)), "spine03" => .Some(v3(0.0, 1.068, -0.018))
+        "spine02" => .Some(v3(0.0, 1.170, -0.016)), "spine01" => .Some(v3(0.0, 1.320, -0.018))
+        "neck01" => .Some(v3(0.0, 1.485, -0.010)), "neck02" => .Some(v3(0.0, 1.523, 0.000)), "neck03" => .Some(v3(0.0, 1.563, 0.010)), "head" => .Some(v3(0.0, 1.592, 0.022))
+        "upperleg01" => .Some(f.hip), "upperleg02" => .Some(f.hip.lerp(f.knee, 0.25)), "lowerleg01" => .Some(f.knee), "lowerleg02" => .Some(f.knee.lerp(f.ankle, 0.5)), "foot" => .Some(f.ankle)
+        "clavicle" => .Some(f.collar.sub(v3(0.0, 0.0, 0.014))), "shoulder01" => .Some(v3(0.100, 1.408, -0.002)), "upperarm01" => .Some(f.shoulder), "upperarm02" => .Some(f.shoulder.lerp(f.elbow, 0.33))
+        "lowerarm01" => .Some(f.elbow), "lowerarm02" => .Some(f.elbow.lerp(f.wrist, 0.5)), "wrist" => .Some(f.wrist)
+        "metacarpal1" => .Some(f.hand(0.014, 0.010, 0.0)), "metacarpal2" => .Some(f.hand(0.014, 0.003, 0.0)), "metacarpal3" => .Some(f.hand(0.014, -0.004, 0.0)), "metacarpal4" => .Some(f.hand(0.014, -0.011, 0.0))
+        _ => .None
+    }
+    for n in 1..=5 {
+        for part in 1..=3 {
+            if stem == "finger$n-$part" { at = .Some(f.finger(n)[part - 1]) }
+            let share: f64 = if part == 1 { 0.0 } else if n == 1 { 0.5 } else if part == 2 { 0.42 } else { 0.68 }
+            if stem == "toe$n-$part" { at = .Some(f.toe(n)[0].lerp(f.toe(n)[1], share)) }
+        }
+    }
+    if at is .Some(p) { if name.ends_with(".R") { return .Some(v3(-p.x, p.y, p.z)) } }
+    at
+}
+
+/// The stretch of bone that moves with each joint.
+pub fn links(joints: Vec<Joint>, f: Frame) -> Vec<Link> {
+    let out: Vec<Link> = []
+    for i in 0..joints.len() {
+        let name = joints[i].name
+        let a = joints[i].head
+        if name == "root" || name.starts_with("eye") { continue }
+        // A bone runs to its child. Where there are several, the last one fits.
+        let b = a
+        for j in joints { if j.parent is .Some(up) { if up == i { b = j.head } } }
+        let x = if name.ends_with(".R") { -1.0 } else { 1.0 }
+        let l = Link { bone: i, a, b, thick: 0.05, spread: 0.02, side: if name.ends_with(".L") { 1.0 } else if name.ends_with(".R") { -1.0 } else { 0.0 } }
+        if name.starts_with("spine") { l.thick = 0.125; l.spread = 0.045; l.deep = 1.5 }
+        if name == "spine01" { l.b = v3(0.0, 1.405, -0.018) }
+        if name.starts_with("pelvis") { l.a = v3(0.030 * x, 0.918, 0.0); l.thick = 0.105; l.spread = 0.060 }
+        if name.starts_with("neck") { l.thick = 0.052; l.spread = 0.022 }
+        if name == "neck01" { l.a = v3(0.0, 1.440, -0.016) }
+        if name == "head" { l.b = v3(0.0, 1.68, 0.03); l.thick = 0.07; l.spread = 0.022 }
+        if name.starts_with("clavicle") { l.thick = 0.030; l.spread = 0.030 }
+        if name.starts_with("shoulder01") { l.thick = 0.036; l.spread = 0.032 }
+        if name.starts_with("upperarm") { l.thick = 0.040; l.spread = 0.030 }
+        if name.starts_with("lowerarm") { l.thick = 0.033; l.spread = 0.020 }
+        if name.starts_with("wrist") { l.b = f.hand(0.05, 0.0, 0.0); l.b.x *= x; l.thick = 0.030; l.spread = 0.014 }
+        if name.starts_with("metacarpal") { l.thick = 0.012; l.spread = 0.008 }
+        if name.starts_with("upperleg") { l.thick = 0.075; l.spread = 0.055 }
+        if name.starts_with("lowerleg") { l.thick = 0.048; l.spread = 0.050 }
+        if name.starts_with("foot") { l.b = f.toe(3)[0]; l.b.x *= x; l.b.z -= 0.014; l.thick = 0.034; l.spread = 0.022 }
+        for n in 1..=5 {
+            if name.starts_with("finger$n-") { l.thick = 0.009; l.spread = 0.0045 }
+            if name.starts_with("finger$n-3") { l.b = f.finger(n)[3]; l.b.x *= x }
+            if name.starts_with("toe$n-") { l.thick = 0.009; l.spread = 0.005 }
+            if name.starts_with(if n == 1 { "toe1-2" } else { "toe$n-3" }) { l.b = f.toe(n)[1]; l.b.x *= x }
+        }
+        out.push(l)
+    }
+    out
+}
+
+/// Give every point of `m` a share of each bone near it.
+pub fn attach(mut m: Mesh, list: Vec<Link>, bones: u64) needs { std.tasks.Tasks } {
+    let rows = std.tasks.par_map(m.points, { p =>
+        let far: Vec<f64> = list.map { l => l.far(p) }
+        let least: f64 = 10.0
+        for d in far { least = std.f64.min(least, d) }
+        let row: Vec<(u64, f64)> = []
+        let sum: f64 = 0.0
+        for i in 0..list.len() {
+            let gap = (far[i] - least) / list[i].spread
+            if gap > 2.6 { continue }
+            let share = std.f64.exp(-gap * gap)
+            row.push((list[i].bone, share))
+            sum += share
+        }
+        for i in 0..row.len() { row[i].1 = row[i].1 / sum }
+        row
+    })
+    m.bones = bones
+    m.weights = Vec.filled(m.points.len() * bones, 0.0)
+    for i in 0..rows.len() { for (bone, share) in rows[i] { m.weights[i * bones + bone] += share } }
+}
+
+/// Our own body from the neck down, ready for a head.
+pub struct Trunk { skin: Mesh, form: Mesh, tights: Mesh, joints: Vec<Joint>, move_head: V3 }
+
+/// `old` gives the joint names and their order, and the head's joints.
+pub fn Trunk.make(old: Body) -> Trunk needs { std.tasks.Tasks } fails { BadAsset } {
+    let f = Frame.new()
+    let s = anatomy()
+    let neck = place(f, "head") ?? old.head_of("head")?
+    let move_head = neck.sub(old.head_of("head")?)
+    let joints = old.joints.map { j => Joint { name: j.name.clone(), parent: j.parent, head: place(f, j.name) ?? j.head.add(move_head) } }
+    let list = links(joints, f)
+    let bones = joints.len()
+
+    let form = s.wrap(v3(-0.72, -0.02, -0.18), v3(0.72, 1.50, 0.22), 0.007)
+    attach(mut form, list, bones)
+    let plain = bare_trunk()
+    let tights = plain.wrap(v3(-0.30, 0.02, -0.20), v3(0.30, 1.56, 0.22), 0.018)
+    let near = tights.neighbours()
+    tights.soften(near, tights.points.map { _p => 1.0 }, 6)
+    attach(mut tights, list, bones)
+    for p in tights.points { tights.uvs.push(Uv { u: p.x + 0.5, v: p.y * 0.5 }) }
+    for i in 0..tights.faces.len() { tights.faces[i].uv = tights.faces[i].at }
+
+    // Keep only skin that shows, so the rest costs nothing.
+    let fit = Fit.of(Body.bones_only(joints))?
+    let all = rest_skin(s, 0.002)
+    let shown = all.part(all.faces.filter { face =>
+        let p = all.points[face.at[0]]
+        (fit.legs(p) < 0.02 && fit.top(p) < 0.02) && above_cut(p) < 0.01
+    })
+    let skin = shown.cut(shown.points.map { p => -NECK_GAP - above_cut(p) })
+    Trunk { skin, form, tights, joints, move_head }
+}
+
+/// The open edge of `m` along the cut, as a loop that follows its faces.
+priv fn rim(m: Mesh) -> Vec<u64> fails { BadAsset } {
+    let next: Map<u64, u64> = Map.new()
+    let edges: Set<u64> = Set.new()
+    for f in m.faces { for k in 0..f.corners { let _ = edges.insert((f.at[k] << 32) | f.at[(k + 1) % f.corners]) } }
+    for e in edges.items_view() {
+        let a = e >> 32
+        let b = e & 4294967295
+        if edges.contains((b << 32) | a) { continue }
+        if std.f64.abs(above_cut(m.points[a])) > NECK_GAP * 1.01 || std.f64.abs(above_cut(m.points[b])) > NECK_GAP * 1.01 { continue }
+        next.insert(a, b)
+    }
+    let out: Vec<u64> = []
+    for start in next.keys_view() {
+        out = [start]
+        let at = next.get_cloned(start) ?? start
+        while at != start && out.len() <= next.len() {
+            out.push(at)
+            at = next.get_cloned(at) ?? fail BadAsset { what: "the edge of the neck is broken" }
+        }
+        break
+    }
+    if out.len() < 20 || out.len() != next.len() { fail BadAsset { what: "the edge of the neck has ${next.len()} points, but its loop has ${out.len()}" } }
+    out
+}
+
+priv fn around(p: V3, c: V3) -> f64 { std.f64.atan2(p.x - c.x, p.z - c.z) }
+/// How far a rim is from `c` in the direction `angle`.
+priv fn Mesh.rim_reach(m: Mesh, loop_at: Vec<u64>, c: V3, angle: f64) -> f64 {
+    let sum: f64 = 0.0
+    let share: f64 = 0.0
+    for i in loop_at {
+        let p = m.points[i]
+        let gap = std.f64.abs(around(p, c) - angle)
+        if gap > std.f64.PI { gap = 2.0 * std.f64.PI - gap }
+        let near = std.f64.exp(-gap * gap / 0.008)
+        sum += near * std.f64.sqrt((p.x - c.x) * (p.x - c.x) + (p.z - c.z) * (p.z - c.z))
+        share += near
+    }
+    sum / share
+}
+
+/// Put `old`'s head on our body.
+pub fn Trunk.with_head(t: Trunk, old: Body) -> Body needs { std.tasks.Tasks } fails { BadAsset } {
+    let eyes = [old.joint("eye.L")?, old.joint("eye.R")?]
+    let face = old.skin.part(old.skin.faces.filter { f =>
+        let keep = true
+        for k in 0..f.corners {
+            let p = old.skin.points[f.at[k]].add(t.move_head)
+            if old.skin.weight(f.at[k], eyes[0]) + old.skin.weight(f.at[k], eyes[1]) > 0.5 { keep = false }
+            if above_cut(p) < -0.03 || std.f64.abs(p.x) > 0.13 { keep = false }
+        }
+        keep
+    }).smooth()
+    for i in 0..face.points.len() { face.points[i] = face.points[i].add(t.move_head) }
+    let head = face.cut(face.points.map { p => above_cut(p) - NECK_GAP }).largest()
+    let bones = t.joints.len()
+
+    // Shape our neck to meet the head's.
+    let m = t.skin.part(t.skin.faces.clone())
+    let low = rim(m)?
+    let high = rim(head)?
+    let c = v3(0.0, 0.0, 0.0)
+    for i in high { c = c.add(head.points[i].mul(1.0 / high.len().to_f64())) }
+    c.x = 0.0
+    let ratio: Vec<f64> = []
+    for k in 0..=72 {
+        let angle = (k.to_f64() / 36.0 - 1.0) * std.f64.PI
+        ratio.push(head.rim_reach(high, c, angle) / m.rim_reach(low, c, angle))
+    }
+    for i in 0..m.points.len() {
+        let p = m.points[i]
+        let d = above_cut(p)
+        if d < -0.055 || std.f64.abs(p.x) > 0.12 { continue }
+        let share = ease(1.0 + d / 0.055)
+        let at = (around(p, c) / std.f64.PI + 1.0) * 36.0
+        let k = std.num.min(at.to_u64(), 71)
+        let scale = 1.0 + (ratio[k] + (ratio[k + 1] - ratio[k]) * (at - k.to_f64()) - 1.0) * share
+        m.points[i] = v3(c.x + (p.x - c.x) * scale, p.y, c.z + (p.z - c.z) * scale)
+    }
+    let list = links(t.joints, Frame.new())
+    attach(mut m, list, bones)
+    // The head's own weights fade into ours towards the join.
+    let blend = head.part(head.faces.clone())
+    attach(mut blend, list, bones)
+
+    // Add the head, then close the gap with a band of triangles.
+    let base = m.points.len()
+    let own_faces = m.faces.len()
+    for i in 0..head.points.len() {
+        m.points.push(head.points[i])
+        let share = ease((above_cut(head.points[i]) - 0.004) / 0.045)
+        for b in 0..bones { m.weights.push(head.weight(i, b) * share + blend.weight(i, b) * (1.0 - share)) }
+    }
+    m.uvs = head.uvs.map { u => Uv { u: u.u * 0.5, v: u.v } }
+    for f in head.faces {
+        let g = f
+        for k in 0..f.corners { g.at[k] = f.at[k] + base }
+        m.faces.push(g)
+    }
+    let band = zip(m, low, high.map { i => i + base })
+    let plain = m.faces.slice(0, own_faces)
+    for f in band { plain.push(f) }
+    cells(mut m, mut plain)
+    m.faces = m.faces.slice(own_faces, m.faces.len())
+    for f in plain { m.faces.push(f) }
+    let near = m.neighbours()
+    m.soften(near, m.points.map { p => if std.f64.abs(p.x) < 0.12 { 1.0 - ease(std.f64.abs(above_cut(p)) / 0.022) } else { 0.0 } }, 14)
+
+    let k = old.marks
+    let d = t.move_head
+    Body {
+        skin: m, form: t.form.part(t.form.faces.clone()), tights: t.tights.part(t.tights.faces.clone())
+        joints: t.joints.clone()
+        eyes: [(old.eyes[0].0.add(d), old.eyes[0].1), (old.eyes[1].0.add(d), old.eyes[1].1)]
+        lash_lines: old.lash_lines.map { line => line.map { p => p.add(d) } }
+        marks: Marks {
+            lip_top: k.lip_top.add(d), lip_middle: k.lip_middle.add(d), lip_bottom: k.lip_bottom.add(d)
+            mouth_corner: k.mouth_corner.add(d), nose: k.nose.add(d), cheek: k.cheek.add(d), ear: k.ear.add(d)
+        }
+        skull: .Some(Scalp.of(old)?.centre.add(d))
+    }
+}
+
+/// Triangles that join two loops running in opposite directions.
+pub fn zip(m: Mesh, low: Vec<u64>, high: Vec<u64>) -> Vec<Face> {
+    let out: Vec<Face> = []
+    let n = low.len()
+    let other = high.len()
+    // Start both loops at the same place, and walk the second one backwards.
+    let first: u64 = 0
+    for j in 0..other { if m.points[high[j]].sub(m.points[low[0]]).size() < m.points[high[first]].sub(m.points[low[0]]).size() { first = j } }
+    let i: u64 = 0
+    let j: u64 = 0
+    while i < n || j < other {
+        let a = low[i % n]
+        let b = high[(first + other * 2 - j) % other]
+        let a2 = low[(i + 1) % n]
+        let b2 = high[(first + other * 2 - j - 1) % other]
+        let take_low = if i == n { false } else if j == other { true } else { m.points[a2].sub(m.points[b]).size() < m.points[b2].sub(m.points[a]).size() }
+        if take_low {
+            out.push(Face { corners: 3, at: [a2, a, b, 0], uv: [0u64; 4] })
+            i += 1
+        } else {
+            out.push(Face { corners: 3, at: [b, b2, a, 0], uv: [0u64; 4] })
+            j += 1
+        }
+    }
+    out
+}
+
+/// Give every face its own small square of the right half of the skin image.
+/// There are no long texture seams to hide, and nothing stretches.
+priv fn cells(mut m: Mesh, mut faces: Vec<Face>) {
+    let side = SKIN_PIXELS.to_f64()
+    let inner: u64 = 7
+    let pitch = inner + 2
+    let across = SKIN_PIXELS / pitch
+    for i in 0..faces.len() {
+        let x = ((i % across) * pitch + 1).to_f64() + 0.5
+        let y = ((i / across) * pitch + 1).to_f64() + 0.5
+        let far = (inner - 1).to_f64()
+        for c in 0..faces[i].corners {
+            let px = x + (if c == 1 || c == 2 { far } else { 0.0 })
+            let py = y + (if c >= 2 { far } else { 0.0 })
+            faces[i].uv[c] = m.uvs.len()
+            m.uvs.push(Uv { u: 0.5 + px / side * 0.5, v: 1.0 - py / side })
+        }
+    }
+}

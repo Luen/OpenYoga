@@ -258,8 +258,8 @@ modifications.
 
 Proposed pipeline:
 
-1. **Character:** design original, realistic instructors from an openly licensed
-   base. MakeHuman's CC0 bodies are the first choice, with our own skin. See
+1. **Character:** design original, realistic instructors with our own body and skin.
+   Until we make our own head, it comes from MakeHuman's CC0 data. See
    [Human models](docs/agents/human-models.md).
 2. **Movement:** begin with key poses, then animate the transitions. Use motion
    capture from a consenting yoga teacher where hand animation looks wrong.
@@ -272,8 +272,8 @@ Proposed pipeline:
 
 The 3D tool is not final. The leading option is
 [Bloodshot](https://github.com/anomalyco/bloodshot), which is written in Blood,
-with a body our own Blood code shapes from open
-[MakeHuman](https://github.com/makehumancommunity/mpfb2) data. A test clip of a
+with a body made by our own Blood code and a head
+shaped from open [MakeHuman](https://github.com/makehumancommunity/mpfb2) data. A test clip of a
 realistic instructor in Warrior II looked promising. [Blender](https://www.blender.org/) is
 the fallback. See [Realistic video](docs/agents/realistic-video.md) for what
 we learned.

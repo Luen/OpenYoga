@@ -39,8 +39,8 @@ pub fn Fit.top(f: Fit, p: V3) -> f64 {
     let x = std.f64.abs(p.x)
     let arm = std.f64.min(f.armhole(p), f.shoulder.x + 0.006 - x)
     // A scoop neck, lower at the front than at the back.
-    let front = p.z > f.neck.z
-    let neck = outside(x, p.y - f.neck.y - 0.045, 0.088, if front { 0.125 } else { 0.080 })
+    let front = ease((p.z - f.neck.z + 0.035) / 0.06)
+    let neck = outside(x, p.y - f.neck.y - 0.045, 0.088, 0.080 + 0.045 * front)
     // Nothing above the straps, such as her head, is part of the top.
     // The hem dips in the middle and curves up over her hips.
     let side = std.f64.min(x / 0.15, 1.2)
@@ -54,11 +54,13 @@ const BLEND: f64 = 0.018
 /// Fit `cloth` to the skin. Where `loose` is 0 it rests 3 mm off the skin, and
 /// where it is 1 it keeps its own smooth shape, 6 mm further out. It ignores the
 /// skin points marked in `arms`, so an armhole follows her ribs and not her arm.
-priv fn wrap(cloth: Mesh, skin: Mesh, arms: Vec<bool>, loose: V3 -> f64) -> Mesh {
+priv fn wrap(cloth: Mesh, skin: Mesh, arms: Vec<bool>, loose: V3 -> f64) -> Mesh needs { std.tasks.Tasks } {
     let normals = skin.normals()
     let own = cloth.normals()
     let out = Mesh { bones: cloth.bones, faces: cloth.faces.clone(), uvs: cloth.uvs.clone() }
-    for i in 0..cloth.points.len() {
+    let ids: Vec<u64> = []
+    for i in 0..cloth.points.len() { ids.push(i) }
+    let rests = std.tasks.par_map(ids, { i =>
         let p = cloth.points[i]
         // Follow a blend of the closest skin, so the cloth stays smooth.
         let closest: f64 = 1.0
@@ -81,6 +83,11 @@ priv fn wrap(cloth: Mesh, skin: Mesh, arms: Vec<bool>, loose: V3 -> f64) -> Mesh
             total += share
             near.push((k, share))
         }
+        (spot, way, total, near)
+    })
+    for i in 0..rests.len() {
+        let p = cloth.points[i]
+        let (spot, way, total, near) = rests[i]
         if total <= 0.0 {
             out.points.push(p)
             for w in 0..cloth.bones { out.weights.push(cloth.weight(i, w)) }
@@ -129,6 +136,41 @@ priv fn hug(cloth: Mesh, skin: Mesh, amount: V3 -> f64) -> Mesh {
     out
 }
 
+/// Push `cloth` out wherever it is less than `gap` from her body, so that bones
+/// such as her collarbones lift it instead of cutting through.
+priv fn lift(cloth: Mesh, body: Solid, gap: f64) -> Mesh needs { std.tasks.Tasks } {
+    let out = cloth.part(cloth.faces.clone())
+    out.points = std.tasks.par_map(cloth.points, { start =>
+        let p = start
+        for _ in 0..3 {
+            let far = body.far(p)
+            if far >= gap { break }
+            p = p.add(body.slope(p, 0.002).mul(gap - far))
+        }
+        p
+    })
+    out
+}
+
+/// Pull `cloth` tight where `amount` is 1, so it bridges hollows the way a
+/// strap does instead of following every dip.
+priv fn taut(cloth: Mesh, body: Solid, gap: f64, amount: V3 -> f64) -> Mesh needs { std.tasks.Tasks } {
+    let out = lift(cloth, body, gap)
+    let near = out.neighbours()
+    let pull = out.points.map { p => 0.5 * amount(p) }
+    for _ in 0..12 {
+        let old = out.points.clone()
+        for i in 0..old.len() {
+            if pull[i] <= 0.0 { continue }
+            let sum = v3(0.0, 0.0, 0.0)
+            for j in near[i] { sum = sum.add(old[j]) }
+            out.points[i] = old[i].lerp(sum.mul(1.0 / near[i].len().to_f64()), pull[i])
+        }
+        out = lift(out, body, gap)
+    }
+    out
+}
+
 /// How closely the leggings grip, from 0 to 1. They are tightest at the ankle.
 pub fn Fit.grip(f: Fit, p: V3) -> f64 { ease((f.hem + 0.15 - p.y) / 0.12) }
 
@@ -145,11 +187,11 @@ priv fn Fit.hang(f: Fit, p: V3) -> f64 {
     ease((f.shoulder.y + 0.035 - p.y) / 0.10) * ease(f.armhole(p) / 0.07) * (1.0 - 0.40 * std.f64.exp(-waist * waist) * ease((std.f64.abs(p.x) - 0.05) / 0.07))
 }
 
-pub fn Outfit.make(b: Body, f: Fit) -> Outfit {
+pub fn Outfit.make(b: Body, f: Fit) -> Outfit needs { std.tasks.Tasks } {
     let legs = b.tights.smooth()
     let cloth = legs.smooth()
     let rough = cloth.part(cloth.faces.filter { face => f.top(cloth.points[face.at[0]]) > -0.03 })
-    let skin = b.skin.smooth()
+    let skin = if b.form.points.len() > 0 { b.form.part(b.form.faces.clone()) } else { b.skin.smooth() }
     let limbs: Vec<u64> = []
     for i in 0..b.joints.len() {
         for part in ["upperarm", "lowerarm"] { if b.joints[i].name.starts_with(part) { limbs.push(i) } }
@@ -161,14 +203,15 @@ pub fn Outfit.make(b: Body, f: Fit) -> Outfit {
         // Her shoulders still hold up the straps.
         arms.push(share > 0.25 && skin.points[i].y < f.shoulder.y - 0.02)
     }
-    let top = wrap(rough, skin, arms, { p => f.hang(p) })
+    let solid = anatomy()
+    let top = taut(wrap(rough, skin, arms, { p => f.hang(p) }), solid, 0.0040, { p => 1.0 - f.hang(p) })
     // The cage runs past the hem, so the edge has something to follow.
     let coarse = legs.part(legs.faces.filter { face => f.top(legs.points[face.at[0]]) > -0.028 })
     Outfit {
-        leggings: hug(cloth.cut(cloth.points.map { p => f.legs(p) }), skin, { p => f.grip(p) })
-        inner: hug(legs.part(legs.faces.filter { face => f.legs(legs.points[face.at[0]]) > -0.02 }), skin, { p => f.grip(p) })
+        leggings: lift(hug(cloth.cut(cloth.points.map { p => f.legs(p) }), skin, { p => f.grip(p) }), solid, 0.0018)
+        inner: lift(hug(legs.part(legs.faces.filter { face => f.legs(legs.points[face.at[0]]) > -0.02 }), skin, { p => f.grip(p) }), solid, 0.0018)
         top: top.cut(top.points.map { p => f.top(p) }).largest()
-        cage: wrap(coarse, skin, arms, { p => f.hang(p) })
+        cage: taut(wrap(coarse, skin, arms, { p => f.hang(p) }), solid, 0.0040, { p => 1.0 - f.hang(p) })
     }
 }
 

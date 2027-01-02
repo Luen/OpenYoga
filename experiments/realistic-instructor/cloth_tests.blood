@@ -134,7 +134,7 @@ test "cloth underneath is noticed when it comes through" {
     for (shift, found) in [(0.004f64, true), (-0.004f64, false)] {
         let inner = Drape { mesh: square(), spread: 0.01, frames: [] }
         for _ in 0..6 { inner.frames.push([way.add(up.mul(shift))]) }
-        assert (outer.poke(inner, 0.02) > 0.003) == found
+        provide { std.tasks.PoolTasks } { assert (outer.poke(inner, 0.02) > 0.003) == found }
     }
 }
 
