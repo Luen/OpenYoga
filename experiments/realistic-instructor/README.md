@@ -37,11 +37,12 @@ cp out/* "$BLOODSHOT/target/openyoga/"
 cp film/openyoga_instructor.blood "$BLOODSHOT/src/examples/flagship/"
 cd "$BLOODSHOT"
 ./scripts/bloodshot build openyoga_instructor
-BLOODSHOT_SPP=16 ./target/openyoga_instructor --stills target/openyoga/stills --at f0,f75,f135
-BLOODSHOT_SPP=16 ./target/openyoga_instructor --render target/openyoga/warrior2.mp4
+BLOODSHOT_SPP=24 ./target/openyoga_instructor --stills target/openyoga/stills --at f0,f75,f135
+BLOODSHOT_SPP=24 ./target/openyoga_instructor --render target/openyoga/warrior2.mp4
 ```
 
-Check the stills before the full render, which takes about 10 minutes or more.
+Check the stills before the full 1080p render, which took 87 minutes on an Apple
+M2. Keep the computer awake: sleep pauses the render.
 For a close-up of the face, create an empty file at
 `target/openyoga/close`, and delete it afterwards.
 
@@ -52,7 +53,8 @@ For a close-up of the face, create an empty file at
 | `main.blood` | Commands, body shape, and face. Start here to change how she looks |
 | `body.blood` | Body, skeleton, and bone weights. The only file that knows about MakeHuman |
 | `clothes.blood` | Our own tank top and leggings |
-| `cloth.blood` | How the clothes hang, fold, and crease as she moves |
+| `cloth.blood` | How the clothes hang, fold, and crease as she moves, and their hems |
+| `room.blood` | Our own oak floor |
 | `eyes.blood` | Our own eyeballs and painted iris |
 | `skin.blood` | Our own skin: tone, blush, freckles, lips, and nails |
 | `hair.blood` | Our own hair, eyebrows, and eyelashes |
