@@ -222,6 +222,10 @@ pub fn Mesh.cut(m: Mesh, inside: Vec<f64>) -> Mesh {
     let made: Map<u64, u64> = Map.new()
     let faces: Vec<Face> = []
     for f in m.faces {
+        // A face that the edge does not cross stays whole.
+        let kept: u64 = 0
+        for k in 0..f.corners { if inside[f.at[k]] > 0.0 { kept += 1 } }
+        if kept == f.corners { faces.push(f); continue }
         for k in 1..(f.corners - 1) {
             let at: Vec<u64> = []
             let uv: Vec<u64> = []

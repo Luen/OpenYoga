@@ -1,0 +1,114 @@
+namespace instructor
+
+priv fn one_ball() -> Solid {
+    let s = Solid { tubes: [], rods: [Rod { a: v3(0.0, 0.0, 0.0), b: v3(0.0, 0.02, 0.0), ra: 0.05, rb: 0.05 }] }
+    s.ready()
+    s
+}
+
+/// Sides used by only one face, and sides that two faces follow the same way.
+priv fn faults(m: Mesh) -> (u64, u64) {
+    let seen: Map<u64, u64> = Map.new()
+    let twice: u64 = 0
+    for f in m.faces { for k in 0..f.corners {
+        let key = (f.at[k] << 32) | f.at[(k + 1) % f.corners]
+        if seen.contains(key) { twice += 1 }
+        seen.insert(key, 1)
+    } }
+    let open: u64 = 0
+    for key in seen.keys_view() { if !seen.contains(((key & 4294967295) << 32) | (key >> 32)) { open += 1 } }
+    (open, twice)
+}
+
+test "distances are negative inside and grow outside" {
+    let s = one_ball()
+    assert std.f64.abs(s.far(v3(0.08, 0.01, 0.0)) - 0.03) < 1.0e-9
+    assert s.far(v3(0.0, 0.0, 0.0)) < -0.04
+}
+
+test "wrapping a solid gives closed skin that faces outwards" {
+    provide { std.tasks.PoolTasks } {
+        let s = one_ball()
+        let m = s.wrap(v3(-0.08, -0.08, -0.08), v3(0.08, 0.10, 0.08), 0.005)
+        assert m.faces.len() > 500
+        let (open, twice) = faults(m)
+        assert open == 0
+        assert twice == 0
+        let n = m.normals()
+        for i in 0..m.points.len() {
+            assert std.f64.abs(s.far(m.points[i])) < 0.002
+            assert n[i].dot(s.slope(m.points[i], 0.001)) > 0.8
+        }
+    }
+}
+
+test "softening keeps a finger's thickness" {
+    provide { std.tasks.PoolTasks } {
+        let s = Solid { tubes: [], rods: [Rod { a: v3(0.0, 0.0, 0.0), b: v3(0.0, 0.06, 0.0), ra: 0.008, rb: 0.008 }] }
+        s.ready()
+        let m = s.wrap(v3(-0.02, -0.02, -0.02), v3(0.02, 0.08, 0.02), 0.002)
+        let near = m.neighbours()
+        m.soften(near, m.points.map { _p => 1.0 }, 7)
+        for p in m.points {
+            if p.y < 0.015 || p.y > 0.045 { continue }
+            assert std.f64.abs(std.f64.sqrt(p.x * p.x + p.z * p.z) - 0.008) < 0.0008
+        }
+    }
+}
+
+test "both halves of her body match" {
+    let s = anatomy()
+    for p in [v3(0.3, 1.27, 0.02), v3(0.1, 0.5, 0.04), v3(0.07, 1.41, 0.04)] {
+        assert s.far(p) == s.far(v3(-p.x, p.y, p.z))
+    }
+}
+
+test "her proportions are an adult's" {
+    let f = Frame.new()
+    let thigh = f.hip.sub(f.knee).size()
+    let shin = f.knee.sub(f.ankle).size()
+    assert thigh / shin > 0.95 && thigh / shin < 1.10
+    assert UPPER_ARM / FOREARM > 1.1 && UPPER_ARM / FOREARM < 1.3
+    for n in 2..=5 {
+        let j = f.finger(n)
+        // Each bone in a finger is shorter than the one before.
+        assert j[1].sub(j[0]).size() > j[2].sub(j[1]).size()
+        assert j[2].sub(j[1]).size() > j[3].sub(j[2]).size()
+    }
+}
+
+test "joining two rings leaves no gaps or flipped faces" {
+    let m = Mesh { bones: 0 }
+    let low: Vec<u64> = []
+    let high: Vec<u64> = []
+    for (count, y) in [(24u64, 0.0f64), (37u64, 0.1f64)] {
+        for k in 0..count {
+            let a = k.to_f64() / count.to_f64() * 2.0 * std.f64.PI
+            if y == 0.0 { low.push(m.points.len()) } else { high.push(m.points.len()) }
+            m.points.push(v3(std.f64.cos(a), y, std.f64.sin(a)))
+        }
+    }
+    // The upper ring runs the other way, as the edge of a second mesh does.
+    let turned: Vec<u64> = []
+    for k in 0..high.len() { turned.push(high[high.len() - 1 - k]) }
+    m.faces = zip(m, low, turned)
+    assert m.faces.len() == 61
+    let (open, twice) = faults(m)
+    assert open == 61
+    assert twice == 0
+}
+
+test "skin follows its own side and keeps whole shares" {
+    provide { std.tasks.PoolTasks } {
+        let joints: Vec<Joint> = []
+        for (name, p) in [("upperleg01.L", v3(0.09, 0.9, 0.0)), ("lowerleg01.L", v3(0.09, 0.5, 0.0)), ("upperleg01.R", v3(-0.09, 0.9, 0.0)), ("lowerleg01.R", v3(-0.09, 0.5, 0.0))] {
+            let parent: Option<u64> = if name == "lowerleg01.L" { .Some(0) } else if name == "lowerleg01.R" { .Some(2) } else { .None }
+            joints.push(Joint { name: name.clone(), parent, head: p })
+        }
+        let m = Mesh { bones: 0, points: [v3(0.05, 0.50, 0.0), v3(-0.05, 0.70, 0.0), v3(0.0, 0.85, 0.0)] }
+        attach(mut m, links(joints, Frame.new()), 4)
+        for i in 0..3 { assert std.f64.abs(m.weight(i, 0) + m.weight(i, 1) + m.weight(i, 2) + m.weight(i, 3) - 1.0) < 1.0e-9 }
+        assert m.weight(0, 2) + m.weight(0, 3) < 1.0e-4
+        assert m.weight(1, 0) + m.weight(1, 1) < 1.0e-4
+    }
+}

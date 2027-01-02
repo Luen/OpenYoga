@@ -10,6 +10,7 @@ const BUN_GUIDES: u64 = 520
 pub struct Scalp { pub centre: V3 }
 
 pub fn Scalp.of(b: Body) -> Scalp fails { BadAsset } {
+    if b.skull is .Some(centre) { return Scalp { centre } }
     let head = b.joint("head")?
     let top: f64 = 0.0
     let depth: f64 = 0.0

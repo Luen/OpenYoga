@@ -283,7 +283,9 @@ pub struct SkinMaps {
 }
 
 /// Paint `skin`, a smoothed part of the body.
-pub fn skin_maps(b: Body, skin: Mesh, pixels: u64) -> SkinMaps fails { BadAsset } {
+/// The image is twice as wide as `high`: the head is on the left, and the rest
+/// of her body on the right.
+pub fn skin_maps(b: Body, skin: Mesh, high: u64) -> SkinMaps fails { BadAsset } {
     let places = spots(b)?
     let nail_list = nails(b)?
     let normals = skin.normals()
@@ -356,10 +358,12 @@ pub fn skin_maps(b: Body, skin: Mesh, pixels: u64) -> SkinMaps fails { BadAsset 
     }
     let paint = Paint { noise: noise.Noise { seed: 41u32 }, marks: b.marks, nails: move nail_list, moles: move moles }
 
-    let out: Vec<u8> = Vec.filled(pixels * pixels * 4, 0u8)
-    let relief: Vec<u8> = Vec.filled(pixels * pixels * 4, 0u8)
-    let shine: Vec<u8> = Vec.filled(pixels * pixels * 4, 0u8)
-    let size = pixels.to_f64()
+    let wide = high * 2
+    let out: Vec<u8> = Vec.filled(wide * high * 4, 0u8)
+    let relief: Vec<u8> = Vec.filled(wide * high * 4, 0u8)
+    let shine: Vec<u8> = Vec.filled(wide * high * 4, 0u8)
+    let size = high.to_f64()
+    let size_x = wide.to_f64()
     for f in skin.faces {
         let nail: Option<u64> = .None
         let first = skin.points[f.at[0]]
@@ -369,15 +373,15 @@ pub fn skin_maps(b: Body, skin: Mesh, pixels: u64) -> SkinMaps fails { BadAsset 
             let x: [f64; 3] = [0.0f64; 3]
             let y: [f64; 3] = [0.0f64; 3]
             for c in 0..3 {
-                x[c] = skin.uvs[f.uv[ids[c]]].u * size - 0.5
+                x[c] = skin.uvs[f.uv[ids[c]]].u * size_x - 0.5
                 y[c] = (1.0 - skin.uvs[f.uv[ids[c]]].v) * size - 0.5
             }
             let area = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0])
             if std.f64.abs(area) < 1.0e-9 { continue }
             let low_y = std.f64.clamp(std.f64.ceil(std.f64.min(y[0], std.f64.min(y[1], y[2])) - 0.01), 0.0, size - 1.0).to_u64()
             let high_y = std.f64.clamp(std.f64.max(y[0], std.f64.max(y[1], y[2])) + 0.01, 0.0, size - 1.0).to_u64()
-            let low_x = std.f64.clamp(std.f64.ceil(std.f64.min(x[0], std.f64.min(x[1], x[2])) - 0.01), 0.0, size - 1.0).to_u64()
-            let high_x = std.f64.clamp(std.f64.max(x[0], std.f64.max(x[1], x[2])) + 0.01, 0.0, size - 1.0).to_u64()
+            let low_x = std.f64.clamp(std.f64.ceil(std.f64.min(x[0], std.f64.min(x[1], x[2])) - 0.01), 0.0, size_x - 1.0).to_u64()
+            let high_x = std.f64.clamp(std.f64.max(x[0], std.f64.max(x[1], x[2])) + 0.01, 0.0, size_x - 1.0).to_u64()
             let a = f.at[ids[0]]
             let b2 = f.at[ids[1]]
             let c2 = f.at[ids[2]]
@@ -395,7 +399,7 @@ pub fn skin_maps(b: Body, skin: Mesh, pixels: u64) -> SkinMaps fails { BadAsset 
                     let w = ((x[1] - x[0]) * (fy - y[0]) - (fx - x[0]) * (y[1] - y[0])) / area
                     let u = 1.0 - v - w
                     if u < -1.0e-6 || v < -1.0e-6 || w < -1.0e-6 { continue }
-                    let o = (py * pixels + px) * 4
+                    let o = (py * wide + px) * 4
                     if out[o + 3] == 255 { continue }
                     let p = skin.points[a].mul(u).add(skin.points[b2].mul(v)).add(skin.points[c2].mul(w))
                     let zone = Zone.mix(zones[a], zones[b2], zones[c2], u, v, w)
@@ -427,12 +431,12 @@ pub fn skin_maps(b: Body, skin: Mesh, pixels: u64) -> SkinMaps fails { BadAsset 
             }
         }
     }
-    spread(mut out, pixels, 6, BASE)
-    spread(mut relief, pixels, 6, v3(0.5, 0.5, 1.0))
-    spread(mut shine, pixels, 6, v3(0.55, 1.0, 0.0))
-    SkinMaps { colour: as_image(pixels, move out), relief: as_image(pixels, move relief), shine: as_image(pixels, move shine) }
+    spread(mut out, wide, high, 6, BASE)
+    spread(mut relief, wide, high, 6, v3(0.5, 0.5, 1.0))
+    spread(mut shine, wide, high, 6, v3(0.55, 1.0, 0.0))
+    SkinMaps { colour: as_image(wide, high, move out), relief: as_image(wide, high, move relief), shine: as_image(wide, high, move shine) }
 }
-priv fn as_image(pixels: u64, move data: Vec<u8>) -> image.Image { image.Image { w: pixels.to_u32(), h: pixels.to_u32(), pixels: move data } }
+priv fn as_image(wide: u64, high: u64, move data: Vec<u8>) -> image.Image { image.Image { w: wide.to_u32(), h: high.to_u32(), pixels: move data } }
 
 priv fn near(k: Paint, n: u64, old: Option<u64>, p: V3) -> Option<u64> {
     if old is .Some(o) {
@@ -444,22 +448,22 @@ pub fn byte(x: f64) -> u8 { std.f64.round(std.f64.clamp(x, 0.0, 1.0) * 255.0).to
 
 /// Carry colour a few pixels past each edge so seams never show the gap, then
 /// fill what is left with one value.
-priv fn spread(mut out: Vec<u8>, pixels: u64, steps: u64, rest: V3) {
+priv fn spread(mut out: Vec<u8>, wide: u64, high: u64, steps: u64, rest: V3) {
     for _ in 0..steps {
         let grown: Vec<(u64, u64)> = []
-        for y in 0..pixels {
-            for x in 0..pixels {
-                let o = (y * pixels + x) * 4
+        for y in 0..high {
+            for x in 0..wide {
+                let o = (y * wide + x) * 4
                 if out[o + 3] != 0 { continue }
                 if x > 0 && out[o - 1] != 0 { grown.push((o, o - 4)) }
-                else if x + 1 < pixels && out[o + 7] != 0 { grown.push((o, o + 4)) }
-                else if y > 0 && out[o + 3 - pixels * 4] != 0 { grown.push((o, o - pixels * 4)) }
-                else if y + 1 < pixels && out[o + 3 + pixels * 4] != 0 { grown.push((o, o + pixels * 4)) }
+                else if x + 1 < wide && out[o + 7] != 0 { grown.push((o, o + 4)) }
+                else if y > 0 && out[o + 3 - wide * 4] != 0 { grown.push((o, o - wide * 4)) }
+                else if y + 1 < high && out[o + 3 + wide * 4] != 0 { grown.push((o, o + wide * 4)) }
             }
         }
         for (to, from) in grown { for c in 0..4 { out[to + c] = out[from + c] } }
     }
-    for i in 0..(pixels * pixels) {
+    for i in 0..(wide * high) {
         let o = i * 4
         if out[o + 3] != 0 { continue }
         out[o] = byte(rest.x)

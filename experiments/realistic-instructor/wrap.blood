@@ -1,0 +1,194 @@
+/// Wraps a solid in skin: an even mesh of small quads over its surface.
+///
+/// This is the "surface nets" method: split space into small cubes, put one
+/// point in every cube the surface passes through, and join neighbours.
+namespace instructor
+
+const BLOCK: u64 = 8
+
+@derive(Copy)
+priv struct Cell { key: u64, at: V3 }
+/// An edge between two samples where the surface crosses it.
+@derive(Copy)
+priv struct Crossing { x: u64, y: u64, z: u64, axis: u64, inward: bool }
+priv struct Piece { cells: Vec<Cell>, crossings: Vec<Crossing> }
+
+priv fn cell_key(x: u64, y: u64, z: u64) -> u64 { (x << 40) | (y << 20) | z }
+
+priv fn Solid.piece(s: Solid, low: V3, step: f64, bx: u64, by: u64, bz: u64) -> Piece {
+    let out = Piece { cells: [], crossings: [] }
+    let side = BLOCK + 1
+    let corner = low.add(v3((bx * BLOCK).to_f64(), (by * BLOCK).to_f64(), (bz * BLOCK).to_f64()).mul(step))
+    let half = step * BLOCK.to_f64() * 0.5
+    // Skip blocks that are nowhere near the surface.
+    if std.f64.abs(s.far(corner.add(v3(half, half, half)))) > half * 2.2 { return out }
+    let d: Vec<f64> = Vec.with_capacity(side * side * side)
+    for x in 0..side { for y in 0..side { for z in 0..side {
+        // Count from the same place in every block, so neighbours agree exactly.
+        d.push(s.far(low.add(v3((bx * BLOCK + x).to_f64(), (by * BLOCK + y).to_f64(), (bz * BLOCK + z).to_f64()).mul(step))))
+    } } }
+    let jump: [u64; 3] = [side * side, side, 1]
+    for x in 0..BLOCK { for y in 0..BLOCK { for z in 0..BLOCK {
+        let base = x * jump[0] + y * jump[1] + z
+        let sum = v3(0.0, 0.0, 0.0)
+        let hits: f64 = 0.0
+        for axis in 0..3 {
+            let u = (axis + 1) % 3
+            let w = (axis + 2) % 3
+            for k in 0..4 {
+                let from = base + jump[u] * (k & 1) + jump[w] * (k >> 1)
+                let a = d[from]
+                let b = d[from + jump[axis]]
+                if (a < 0.0) == (b < 0.0) { continue }
+                let at: [f64; 3] = [0.0f64; 3]
+                at[axis] = a / (a - b)
+                at[u] = (k & 1).to_f64()
+                at[w] = (k >> 1).to_f64()
+                sum = sum.add(v3(at[0], at[1], at[2]))
+                hits += 1.0
+                if k == 0 { out.crossings.push(Crossing { x: bx * BLOCK + x, y: by * BLOCK + y, z: bz * BLOCK + z, axis, inward: b < 0.0 }) }
+            }
+        }
+        if hits == 0.0 { continue }
+        let p = corner.add(v3(x.to_f64(), y.to_f64(), z.to_f64()).add(sum.mul(1.0 / hits)).mul(step))
+        out.cells.push(Cell { key: cell_key(bx * BLOCK + x, by * BLOCK + y, bz * BLOCK + z), at: p })
+    } } }
+    out
+}
+
+/// Cover everything between `low` and `high` with quads about `step` wide.
+pub fn Solid.wrap(s: Solid, low: V3, high: V3, step: f64) -> Mesh needs { std.tasks.Tasks } {
+    let span = high.sub(low).mul(1.0 / step / BLOCK.to_f64())
+    let blocks: Vec<u64> = []
+    for x in 0..(span.x.to_u64() + 1) { for y in 0..(span.y.to_u64() + 1) { for z in 0..(span.z.to_u64() + 1) { blocks.push(cell_key(x, y, z)) } } }
+    let pieces = std.tasks.par_map_dynamic(blocks, 16, { b => s.piece(low, step, b >> 40, (b >> 20) & 1048575, b & 1048575) })
+    let m = Mesh { bones: 0 }
+    let ids: Map<u64, u64> = Map.new()
+    for p in pieces { for c in p.cells {
+        ids.insert(c.key, m.points.len())
+        m.points.push(c.at)
+    } }
+    for p in pieces { for c in p.crossings {
+        // The four cubes around this edge, in turn.
+        let f = Face { corners: 4, at: [0u64; 4], uv: [0u64; 4] }
+        let whole = true
+        for k in 0..4 {
+            let n: [u64; 3] = [c.x, c.y, c.z]
+            let u = (c.axis + 1) % 3
+            let w = (c.axis + 2) % 3
+            if (k == 1 || k == 2) && n[u] > 0 { n[u] -= 1 }
+            if k >= 2 && n[w] > 0 { n[w] -= 1 }
+            let turn = if c.inward { 3 - k } else { k }
+            match ids.get_cloned(cell_key(n[0], n[1], n[2])) {
+                .Some(id) => { f.at[turn] = id }
+                .None => { whole = false }
+            }
+        }
+        if whole { m.faces.push(f) }
+    } }
+    m
+}
+
+/// Ids of the points joined to each point by an edge.
+pub fn Mesh.neighbours(m: Mesh) -> Vec<Vec<u64>> {
+    let out: Vec<Vec<u64>> = []
+    for _ in 0..m.points.len() { out.push([]) }
+    for f in m.faces {
+        for k in 0..f.corners {
+            let a = f.at[k]
+            let b = f.at[(k + 1) % f.corners]
+            if !out[a].contains(b) { out[a].push(b) }
+            if !out[b].contains(a) { out[b].push(a) }
+        }
+    }
+    out
+}
+
+/// Soften the surface the way skin and fat soften what lies under them.
+/// Every second pass pushes back out, so thin parts such as fingers keep their
+/// thickness. `soft` says how much each point gives, from 0 to 1.
+pub fn Mesh.soften(mut m: Mesh, near: Vec<Vec<u64>>, soft: Vec<f64>, rounds: u64) {
+    for round in 0..(rounds * 2) {
+        let pull = if round % 2 == 0 { 0.60 } else { -0.62 }
+        let old = m.points.clone()
+        for i in 0..old.len() {
+            if near[i].len() == 0 { continue }
+            let sum = v3(0.0, 0.0, 0.0)
+            for j in near[i] { sum = sum.add(old[j]) }
+            m.points[i] = old[i].lerp(sum.mul(1.0 / near[i].len().to_f64()), pull * soft[i])
+        }
+    }
+}
+
+/// How a mesh looks from one side, before any light falls on it.
+priv struct View { depth: Vec<f64>, at: Vec<V3>, normal: Vec<V3> }
+
+/// A quick clay picture of a mesh, for checking its shape while sculpting.
+/// It looks at `aim` from direction `from`, and shows `tall` metres.
+pub fn Mesh.clay(m: Mesh, normals: Vec<V3>, s: Solid, from: V3, aim: V3, tall: f64, wide: u64, high: u64) -> image.Image needs { std.tasks.Tasks } {
+    let back = from.unit()
+    let right = v3(0.0, 1.0, 0.0).cross(back).unit()
+    let up = back.cross(right)
+    let scale = high.to_f64() / tall
+    let nothing = v3(0.0, 0.0, 0.0)
+    let v = View { depth: Vec.filled(wide * high, -1.0e9), at: Vec.filled(wide * high, nothing), normal: Vec.filled(wide * high, nothing) }
+    for f in m.faces {
+        for k in 1..(f.corners - 1) {
+            let ids: [u64; 3] = [f.at[0], f.at[k], f.at[k + 1]]
+            let q: [V3; 3] = [nothing; 3]
+            for c in 0..3 {
+                let p = m.points[ids[c]].sub(aim)
+                q[c] = v3(p.dot(right) * scale + wide.to_f64() * 0.5, high.to_f64() * 0.5 - p.dot(up) * scale, p.dot(back))
+            }
+            let area = (q[1].x - q[0].x) * (q[2].y - q[0].y) - (q[2].x - q[0].x) * (q[1].y - q[0].y)
+            if std.f64.abs(area) < 1.0e-9 || q[0].z > tall { continue }
+            let x0 = std.f64.max(0.0, std.f64.min(q[0].x, std.f64.min(q[1].x, q[2].x)))
+            let y0 = std.f64.max(0.0, std.f64.min(q[0].y, std.f64.min(q[1].y, q[2].y)))
+            let x1 = std.f64.min(wide.to_f64() - 1.0, std.f64.max(q[0].x, std.f64.max(q[1].x, q[2].x)))
+            let y1 = std.f64.min(high.to_f64() - 1.0, std.f64.max(q[0].y, std.f64.max(q[1].y, q[2].y)))
+            if x1 < x0 || y1 < y0 { continue }
+            for y in y0.to_u64()..=y1.to_u64() {
+                for x in x0.to_u64()..=x1.to_u64() {
+                    let px = x.to_f64() + 0.5
+                    let py = y.to_f64() + 0.5
+                    let b = ((px - q[0].x) * (q[2].y - q[0].y) - (q[2].x - q[0].x) * (py - q[0].y)) / area
+                    let c = ((q[1].x - q[0].x) * (py - q[0].y) - (px - q[0].x) * (q[1].y - q[0].y)) / area
+                    let a = 1.0 - b - c
+                    if a < -1.0e-6 || b < -1.0e-6 || c < -1.0e-6 { continue }
+                    let z = q[0].z * a + q[1].z * b + q[2].z * c
+                    let i = y * wide + x
+                    if z <= v.depth[i] { continue }
+                    v.depth[i] = z
+                    v.at[i] = m.points[ids[0]].mul(a).add(m.points[ids[1]].mul(b)).add(m.points[ids[2]].mul(c))
+                    v.normal[i] = normals[ids[0]].mul(a).add(normals[ids[1]].mul(b)).add(normals[ids[2]].mul(c))
+                }
+            }
+        }
+    }
+    let key = right.mul(-0.75).add(up.mul(0.65)).add(back.mul(0.45)).unit()
+    let rim = right.mul(0.8).add(up.mul(0.2)).add(back.mul(0.15)).unit()
+    let rows: Vec<u64> = []
+    for y in 0..high { rows.push(y) }
+    let lines = std.tasks.par_map_dynamic(rows, 8, { y =>
+        let line: Vec<u8> = Vec.with_capacity(wide * 4)
+        for x in 0..wide {
+            let i = y * wide + x
+            let hit = v.depth[i] > -1.0e8
+            let shade = 0.93
+            if hit {
+                let n = v.normal[i].unit()
+                // Hollows are darker, because nearby surfaces block the light.
+                let open: f64 = 0.0
+                for k in 1..=3 { open += std.f64.clamp(s.far(v.at[i].add(n.mul(0.009 * k.to_f64()))) / (0.009 * k.to_f64()), 0.0, 1.0) / 3.0 }
+                shade = (0.10 + 0.62 * std.f64.max(0.0, n.dot(key)) + 0.16 * std.f64.max(0.0, n.dot(rim)) + 0.12 * (0.5 + 0.5 * n.dot(up))) * (0.35 + 0.65 * open)
+                shade = std.f64.pow(std.f64.clamp(shade, 0.0, 1.0), 0.50)
+            }
+            for k in [1.0f64, 0.93f64, 0.88f64] { line.push(byte(if hit { shade * k } else { shade })) }
+            line.push(255u8)
+        }
+        line
+    })
+    let pixels: Vec<u8> = Vec.with_capacity(wide * high * 4)
+    for line in lines { for b in line { pixels.push(b) } }
+    image.Image { w: wide.to_u32(), h: high.to_u32(), pixels: move pixels }
+}
