@@ -45,12 +45,12 @@ source code, and issue trackers.
 ### Other projects written in Blood
 
 The maintainer suggested these on 2 January 2027. We read their documentation,
-licences, and some source files, but ran none of them. All are less than two weeks
+licences, and some source files. We ran only Retake. All are less than two weeks
 old, and the claims about them are their own.
 
 | Project | Licence | Use to us |
 |---|---|---|
-| **[Retake](https://github.com/nodetool-ai/retake)** | GPL-3.0, with AGPL-3.0 strings | **Try for music.** Songs are written as code, and it exports WAV. Has a singing bowl, handpan, gong, bamboo flute, and piano |
+| **[Retake](https://github.com/nodetool-ai/retake)** | GPL-3.0, with AGPL-3.0 strings | **Works for music.** Songs are written as code, and it exports WAV. Has a singing bowl, handpan, gong, bamboo flute, and piano |
 | **[Plasma](https://github.com/guapdad4000/plasma)** | MIT for code; some assets reserved | **Learn from.** Bends joints by blending rotations, so knees and elbows keep their width. Its [joint guide](https://github.com/guapdad4000/plasma/blob/HEAD/JOINT-SHAPE.md) is also a good checklist |
 | **[Bleedner](https://github.com/Poligoning/bleedner)** | MIT | **Learn from.** Describes an animation in words and reports sliding feet, twitching joints, wrong bends, and poor balance. Its people suit games, not realism |
 | **[BloodRig](https://github.com/Eliasdevai/bloodrig)** | AGPL-3.0; its output is free to use | Stylised game characters. Ideas only: do not copy its code |
@@ -69,6 +69,8 @@ Before using Retake, note:
 - Its example songs include over 1,100 sound files in a folder named after Suno, an AI
   music service. Their rights are unclear, so use only its code-made instruments.
 - Avoid its AGPL-3.0 strings (Cremona) until the project licence is chosen.
+- At least its handpan and flute derive from a project called CHIMERAX, whose
+  licence we could not find. Check this before publishing any music.
 - Keep it as a separate tool. Copying its code into the app would bring in the GPL.
 
 We also looked through a [list of apps like Blender](https://bugsinside.com/search/?q=blender).
@@ -104,9 +106,13 @@ text of its own, so we replaced it with one we painted in code.
 - Google's speech service is the simplest place to start for voices.
   [ElevenLabs](https://elevenlabs.io/creative-terms) restricts some standalone
   sharing of files, so it needs written confirmation first.
-- [Retake](https://github.com/nodetool-ai/retake) could make original music from code,
-  with no cost per track. We have not tried it.
-- No music or voice has been generated yet.
+- [Retake](https://github.com/nodetool-ai/retake) v0.1.1 made a 65-second test track
+  on the M2 Mac in about 15 seconds, at no cost. We wrote the notes and used its
+  strings, singing bowl, handpan, and bamboo flute. The maintainer has not judged it
+  yet, and it is not in the repository. To render without opening the app, run
+  `build/renderers/starter/render SONG OUT`, which writes one sound file per
+  instrument. We mixed them with FFmpeg.
+- No voice has been generated yet.
 
 ### Render time
 

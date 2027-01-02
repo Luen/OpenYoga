@@ -21,6 +21,7 @@ describe planned work as finished.
 | Instructors, 3D scenes, animation, or video | [Realistic video](docs/agents/realistic-video.md) |
 | Choosing or adding a 3D person | [Human models](docs/agents/human-models.md) |
 | Voice, music, or any generated asset | [Audio and generated content](docs/agents/content.md) |
+| A long, visual, or open-ended task | [Working on big tasks](docs/agents/big-tasks.md) |
 | Tests or checking your work | [Testing](docs/agents/testing.md) |
 | Dependencies, tools, or new releases | [Updates and upgrades](docs/agents/updates.md) |
 | Past research, open ideas, or what to do next | [Research and ideas](docs/research.md) |
