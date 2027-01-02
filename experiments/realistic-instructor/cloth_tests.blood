@@ -87,7 +87,7 @@ test "the clip's last frame leads into its first" {
 }
 
 test "the clothes are held at their edges and loose where they fold" {
-    let f = Fit { waist: 1.05, hem: 0.12, shoulder: v3(0.16, 1.40, 0.0), neck: v3(0.0, 1.52, 0.0), hip: v3(0.09, 0.90, 0.0), knee: v3(0.09, 0.50, 0.0) }
+    let f = Fit { waist: 1.05, hem: 0.12, shoulder: v3(0.16, 1.40, 0.0), neck: v3(0.0, 1.52, 0.0), hip: v3(0.09, 0.90, 0.0), knee: v3(0.09, 0.50, 0.0), ankle: v3(0.09, 0.08, 0.0) }
     assert f.crease(v3(0.09, 1.05, 0.0)) == 0.0 && f.crease(v3(0.09, 0.12, 0.0)) == 0.0
     assert f.crease(v3(0.09, 0.90, 0.0)) > 0.25 && f.crease(v3(0.09, 0.50, 0.0)) > 0.25
     assert f.crease(v3(0.09, 0.70, 0.0)) < 0.06
@@ -97,14 +97,31 @@ test "the clothes are held at their edges and loose where they fold" {
 
 test "edges get thickness and the file has the length the film expects" {
     let d = Cloth.new(square(), STRETCH, { _ => 0.0 }).drape(one_bone(), still(2))
-    let bytes = d.encode()
+    let bytes = d.encode({ _p => 1.0 })
     let n = std.bytes.load_u32_le(bytes.view_of(), 0).to_u64()
     let corners = std.bytes.load_u32_le(bytes.view_of(), 4).to_u64()
     // 121 points and 40 on the edge, each of which adds two more.
     assert n == 121 + 40 * 2
     assert corners == 100 * 6 + 40 * 6
-    assert bytes.len() == (4 + corners + n + 2 * n * 6) * 4
+    assert bytes.len() == (4 + corners + 2 * n + 2 * n * 6) * 4
     // The middle of the square is 0.1 m from every edge.
     let middle = std.f32.from_bits(std.bytes.load_u32_le(bytes.view_of(), (4 + corners + 60) * 4)).to_f64()
     assert std.f64.abs(middle - 0.1) < 1.0e-6
+}
+
+test "each leg has one seam in front and one on the inside" {
+    let f = Fit { waist: 1.05, hem: 0.12, shoulder: v3(0.16, 1.40, 0.0), neck: v3(0.0, 1.52, 0.0), hip: v3(0.09, 0.90, 0.0), knee: v3(0.09, 0.50, 0.0), ankle: v3(0.09, 0.08, 0.0) }
+    for y in [0.20f64, 0.50f64, 0.80f64] {
+        let crossings: u64 = 0
+        let before = f.seam(v3(0.12, y, 0.0)) > 0.0
+        for i in 1..=72 {
+            let (sn, cs) = std.f64.sin_cos(i.to_f64() * std.f64.PI / 36.0)
+            let now = f.seam(v3(0.09 + 0.07 * cs, y, 0.07 * sn)) > 0.0
+            if now != before { crossings += 1 }
+            before = now
+        }
+        assert crossings == 2
+        assert f.seam(v3(0.09, y, 0.07)) > 0.0 && f.seam(v3(0.09, y, -0.07)) < 0.0
+        assert f.seam(v3(-0.05, y, 0.02)) == f.seam(v3(0.05, y, 0.02)) // the same on both legs
+    }
 }

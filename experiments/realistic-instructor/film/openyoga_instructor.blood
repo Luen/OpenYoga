@@ -112,21 +112,22 @@ impl bloodshot.PatchSource for Drape {
     }
 }
 pub struct Garment { priv mesh: bloodshot.DynamicMesh3D, priv drape: Drape }
-priv fn garment(mut g: bloodshot.Geometry3D, name: str) -> Garment needs { std.sys.Fs } fails { bloodshot.Error } {
+priv fn garment(mut g: bloodshot.Geometry3D, name: str, seamed: bool) -> Garment needs { std.sys.Fs } fails { bloodshot.Error } {
     let b = load(name)?
     let n = word(b, 0).to_u64()
     let ni = word(b, 1).to_u64()
     let frames = word(b, 2).to_u64()
-    if b.len() != (4 + ni + n + frames*n*6) * 4 { fail bad("cloth file has the wrong length") }
+    if b.len() != (4 + ni + 2*n + frames*n*6) * 4 { fail bad("cloth file has the wrong length") }
     let mesh = bloodshot.Mesh3D {}
     let paint: Vec<bloodshot.Paint3D> = []
-    let first = 4 + ni + n
+    let first = 4 + ni + 2*n
     for i in 0..n {
         let p = vec(b, first + i*6)
         mesh.positions.push(p)
         mesh.normals.push(vec(b, first + i*6 + 3))
-        // The hem is painted by distance from the edge of the fabric.
-        mesh.uvs.push(bloodshot.UV3D { u: (p.x + p.y) * 12.0, v: 1.0 - std.f32.clamp(real(b, 4 + ni + i) / 0.05, 0.005, 0.995) })
+        // Hems and seams are painted by distance from the edge and the seam.
+        let across = if seamed { std.f32.clamp(real(b, 4 + ni + n + i) / 0.05 + 0.5, 0.005, 0.995) } else { (p.x + p.y) * 12.0 }
+        mesh.uvs.push(bloodshot.UV3D { u: across, v: 1.0 - std.f32.clamp(real(b, 4 + ni + i) / 0.05, 0.005, 0.995) })
         paint.push(bloodshot.Paint3D { tint: v(1.0, 1.0, 1.0), source: p })
     }
     for i in 0..ni { mesh.indices.push(word(b, 4 + i)) }
@@ -234,7 +235,7 @@ pub struct Room {
     priv skin_map: bloodshot.Map3D, priv eye_map: bloodshot.Map3D
     priv mat: bloodshot.MeshId, priv card: bloodshot.MeshId
     priv floor: bloodshot.MeshId, priv floor_map: bloodshot.Map3D, priv walls: bloodshot.MeshId, priv trim: bloodshot.MeshId
-    priv hem: bloodshot.Map3D, priv relief: bloodshot.Map3D, priv shine: bloodshot.Map3D, priv hair_map: bloodshot.Map3D, priv mat_map: bloodshot.Map3D, priv plaster: bloodshot.Map3D
+    priv hem: bloodshot.Map3D, priv seams: bloodshot.Map3D, priv relief: bloodshot.Map3D, priv shine: bloodshot.Map3D, priv hair_map: bloodshot.Map3D, priv mat_map: bloodshot.Map3D, priv plaster: bloodshot.Map3D
     priv pot: bloodshot.MeshId, priv soil: bloodshot.MeshId, priv stems: bloodshot.MeshId, priv leaves: bloodshot.MeshId
     priv close: bool
 }
@@ -261,7 +262,7 @@ impl bloodshot.Painter for Room {
             let white = v(1.0, 1.0, 1.0)
             show(mut stage, r.body, t, bloodshot.Material3D { albedo: white, albedo_map: r.skin_map, normal_map: r.relief, normal_strength: 2.0, roughness_map: r.shine, roughness: 1.0, base_ior: 1.4, subsurface_radius: v(0.0016, 0.0007, 0.0004) })
             stage.scene3d.dynamic_instance(r.top.mesh, r.top.drape, t, bloodshot.Transform3D {}, bloodshot.Material3D { albedo: bloodshot.V3.srgb(201u8, 98u8, 72u8), albedo_map: r.hem, roughness: 0.88, base_ior: 1.35, fuzz_weight: 0.22, fuzz_roughness: 0.55, fuzz_color: v(0.95, 0.72, 0.62) })
-            stage.scene3d.dynamic_instance(r.legs.mesh, r.legs.drape, t, bloodshot.Transform3D {}, bloodshot.Material3D { albedo: bloodshot.V3.srgb(36u8, 74u8, 80u8), albedo_map: r.hem, roughness: 0.80, base_ior: 1.35, specular_weight: 0.7, fuzz_weight: 0.18, fuzz_roughness: 0.5, fuzz_color: v(0.60, 0.78, 0.80) })
+            stage.scene3d.dynamic_instance(r.legs.mesh, r.legs.drape, t, bloodshot.Transform3D {}, bloodshot.Material3D { albedo: bloodshot.V3.srgb(37u8, 77u8, 83u8), albedo_map: r.seams, roughness: 0.80, base_ior: 1.35, specular_weight: 0.7, fuzz_weight: 0.18, fuzz_roughness: 0.5, fuzz_color: v(0.60, 0.78, 0.80) })
             show(mut stage, r.eyes, t, bloodshot.Material3D { albedo: white, albedo_map: r.eye_map, roughness: 0.08 })
             let j = r.motion.head
             let bind = v(m[j*3], m[j*3+1], m[j*3+2])
@@ -300,14 +301,14 @@ priv fn film(close: bool) -> bloodshot.Scene<Room> needs { std.sys.Fs } fails { 
     let g = bloodshot.Geometry3D {}
     let plant = plant()
     let room = Room {
-        body: shifting(mut g, "body.bin", "body_blink.bin", motion)?, top: garment(mut g, "top.bin")?, legs: garment(mut g, "leggings.bin")?
+        body: shifting(mut g, "body.bin", "body_blink.bin", motion)?, top: garment(mut g, "top.bin", false)?, legs: garment(mut g, "leggings.bin", true)?
         eyes: part(mut g, "eyes.bin", motion)?, lashes: shifting(mut g, "lashes.bin", "lashes_blink.bin", motion)?
         hair: strands(mut g, "hairmesh.bin")?, brows: strands(mut g, "brows.bin")?, motion: motion.clone()
         skin_map: g.encoded_image(load("skin.png")?)?, eye_map: g.encoded_image(load("eye.png")?)?
         mat: g.add(bloodshot.Mesh3D.slab_arclen(v(1.95, 0.008, 0.68), 0.003))
         card: g.add(bloodshot.Mesh3D.panel())
         floor: g.add(floor()), floor_map: g.encoded_image(load("floor.png")?)?, walls: g.add(walls()), trim: g.add(trim())
-        hem: g.encoded_image(load("hem.png")?)?, relief: g.encoded_image(load("skin_relief.png")?)?, shine: g.encoded_image(load("skin_shine.png")?)?, hair_map: g.encoded_image(load("hair.png")?)?
+        hem: g.encoded_image(load("hem.png")?)?, seams: g.encoded_image(load("seam.png")?)?, relief: g.encoded_image(load("skin_relief.png")?)?, shine: g.encoded_image(load("skin_shine.png")?)?, hair_map: g.encoded_image(load("hair.png")?)?
         mat_map: g.encoded_image(load("mat.png")?)?, plaster: g.encoded_image(load("plaster.png")?)?
         pot: g.add(pot()), soil: g.add(bloodshot.Mesh3D.disc(0.15, 48)), stems: g.add(move plant.0), leaves: g.add(move plant.1)
         close

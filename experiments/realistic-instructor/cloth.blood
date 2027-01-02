@@ -252,7 +252,8 @@ priv fn to_hem(p: V3, edges: Vec<Hem>, points: Vec<V3>) -> f64 {
 /// Little endian: point count, index count, frame count, and zero. Then the
 /// indices, then each point's distance from an edge in metres, then 6 floats
 /// (position and normal) per point for each frame.
-pub fn Drape.encode(d: Drape) -> std.bytes.Bytes {
+/// Write the cloth in every frame. `seam` is the distance from the nearest seam.
+pub fn Drape.encode(d: Drape, seam: V3 -> f64) -> std.bytes.Bytes {
     let out = std.bytes.Bytes.new()
     let corners: Vec<u32> = []
     for f in d.mesh.faces { for k in 1..(f.corners - 1) { for c in [0u64, k, k + 1] { corners.push(f.at[c].to_u32()) } } }
@@ -274,6 +275,8 @@ pub fn Drape.encode(d: Drape) -> std.bytes.Bytes {
     for c in corners { out.push_u32_le(c) }
     for p in d.mesh.points { put(mut out, to_hem(p, edges, d.mesh.points)) }
     for _ in 0..(2 * rim.len()) { put(mut out, 0.0) }
+    for p in d.mesh.points { put(mut out, seam(p)) }
+    for p in rim { for _ in 0..2 { put(mut out, seam(d.mesh.points[p])) } }
     let shell = Mesh { bones: 0, faces: d.mesh.faces.clone() }
     for f in 0..d.frames.len() {
         shell.points = d.frames[f].clone()
@@ -318,6 +321,28 @@ pub fn hem_image() -> image.Image {
         }
     }
     image.Image { w: 32u32, h: 512u32, pixels: move pixels }
+}
+
+/// The leggings' stitching. Down is distance from the edge, as in `hem_image`.
+/// Across is distance from a seam, from 25 mm behind it to 25 mm in front.
+pub fn seam_image() -> image.Image {
+    let pixels: Vec<u8> = []
+    for y in 0..512 {
+        let mm = (y.to_f64() + 0.5) / 512.0 * 50.0
+        let line = (mm - 9.0) / 0.8
+        let hem = 1.0 - 0.26 * std.f64.exp(-line * line) - 0.10 * std.f64.exp(-mm / 0.8)
+        for x in 0..512 {
+            let off = (x.to_f64() + 0.5) / 512.0 * 50.0 - 25.0
+            // A flat seam: a groove with a row of stitches on each side.
+            let groove = off / 0.9
+            let stitch = (std.f64.abs(off) - 2.8) / 0.7
+            let panel = 0.90 + 0.07 * soft_step(-0.6, 0.6, off)
+            let shade = hem * panel * (1.0 - 0.36 * std.f64.exp(-groove * groove) - 0.12 * std.f64.exp(-stitch * stitch))
+            for _ in 0..3 { pixels.push(byte(shade)) }
+            pixels.push(255u8)
+        }
+    }
+    image.Image { w: 512u32, h: 512u32, pixels: move pixels }
 }
 
 /// The furthest any point moves between the last frame and the first.

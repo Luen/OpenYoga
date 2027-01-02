@@ -178,6 +178,10 @@ These changed the picture more than any detail on the person:
   speckled mat with printed lines, and folds in her eyelids all help.
 - **Make leggings grip at the ankle** and keep them dull. Ours flared like trousers
   and shone like satin.
+- **Sew the clothes.** Plain leggings looked painted on. Seams make them look
+  made. Store each point's distance from the seam and paint from that, so lines
+  stay sharp on a coarse mesh. The distance must change smoothly: taking the
+  nearest of two seams breaks the line. One flat cut through the leg gives both.
 - **Match fabric to garment.** The top needs to fold easily. The leggings went
   lumpy with the same settings.
 - **Put samples where the noise is.** Hair, eyes, and skin edges need about 64

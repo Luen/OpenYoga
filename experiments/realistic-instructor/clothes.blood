@@ -3,7 +3,7 @@ namespace instructor
 
 /// Heights and widths that place the clothes on this body, in metres.
 @derive(Copy)
-pub struct Fit { pub waist: f64, pub hem: f64, pub shoulder: V3, pub neck: V3, pub hip: V3, pub knee: V3 }
+pub struct Fit { pub waist: f64, pub hem: f64, pub shoulder: V3, pub neck: V3, pub hip: V3, pub knee: V3, pub ankle: V3 }
 
 pub fn Fit.of(b: Body) -> Fit fails { BadAsset } {
     Fit {
@@ -13,6 +13,7 @@ pub fn Fit.of(b: Body) -> Fit fails { BadAsset } {
         neck: b.head_of("neck01")?
         hip: b.head_of("upperleg01.L")?
         knee: b.head_of("lowerleg01.L")?
+        ankle: b.head_of("foot.L")?
     }
 }
 
@@ -164,6 +165,19 @@ pub fn Outfit.make(b: Body, f: Fit) -> Outfit {
         top: top.cut(top.points.map { p => f.top(p) }).largest()
         cage: wrap(coarse, skin, arms, { p => f.hang(p) })
     }
+}
+
+/// Distance from the seams of the leggings, in metres. It is positive on the
+/// front panel, which runs from her inner leg to the outside of her thigh.
+pub fn Fit.seam(f: Fit, p: V3) -> f64 {
+    let upper = p.y > f.knee.y
+    let a = if upper { f.hip } else { f.knee }
+    let b = if upper { f.knee } else { f.ankle }
+    let t = std.f64.clamp((a.y - p.y) / (a.y - b.y), 0.0, 1.0)
+    let bone = a.lerp(b, t)
+    let wide = if upper { 0.085 - 0.025 * t } else { 0.060 - 0.018 * t }
+    // A flat cut through the leg gives two seams from one smooth distance.
+    0.865 * (p.z - bone.z) - 0.502 * (std.f64.abs(p.x) - bone.x) - 0.502 * wide
 }
 
 /// How freely the top hangs at a point: held at the straps, loose at the hem.

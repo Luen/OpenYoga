@@ -50,8 +50,8 @@ priv fn write_strands(out: str, name: str, s: Strands) needs { std.sys.Fs, std.s
     write(out, name, s.encode().view_of(), "${s.count} strands")?
 }
 
-priv fn write_drape(out: str, name: str, d: Drape) needs { std.sys.Fs, std.sys.Stdio } fails { BadAsset } {
-    write(out, name, d.encode().view_of(), "${d.mesh.points.len()} points, ${d.gap() * 1000.0} mm between the last and first frames")?
+priv fn write_drape(out: str, name: str, d: Drape, seam: V3 -> f64) needs { std.sys.Fs, std.sys.Stdio } fails { BadAsset } {
+    write(out, name, d.encode(seam).view_of(), "${d.mesh.points.len()} points, ${d.gap() * 1000.0} mm between the last and first frames")?
 }
 
 pub fn build(assets: str, out: str) needs { std.sys.Fs, std.sys.Stdio } fails { BadAsset } {
@@ -91,6 +91,7 @@ pub fn build(assets: str, out: str) needs { std.sys.Fs, std.sys.Stdio } fails { 
     write_image(out, "hair.png", hair_image(), "hair shades")?
 
     write_image(out, "hem.png", hem_image(), "painted hem")?
+    write_image(out, "seam.png", seam_image(), "painted seams")?
     write_image(out, "mat.png", mat_image(3072), "painted mat")?
     write_image(out, "plaster.png", plaster_image(1536), "brushed plaster")?
     write_image(out, "floor.png", floor_image(FLOOR_PIXELS), "painted oak floor")?
@@ -99,9 +100,9 @@ pub fn build(assets: str, out: str) needs { std.sys.Fs, std.sys.Stdio } fails { 
     if motion.knee_low < FRONT_KNEE - KNEE_SPARE || motion.knee_high > FRONT_KNEE + KNEE_SPARE { fail BadAsset { what: "the front knee misses its target angle" } }
     if motion.ankle_drift > 0.0001 { fail BadAsset { what: "her feet slide" } }
     let drape = Cloth.new(outfit.cage, JERSEY, { p => fit.slack(p) }).drape(body, motion.poses).dress(outfit.top, body, motion.poses)
-    write_drape(out, "top.bin", drape)?
+    write_drape(out, "top.bin", drape, { _p => 1.0 })?
     let tights = Cloth.new(outfit.inner, STRETCH, { p => fit.crease(p) }).drape(body, motion.poses).dress(outfit.leggings, body, motion.poses)
-    write_drape(out, "leggings.bin", tights)?
+    write_drape(out, "leggings.bin", tights, { p => fit.seam(p) })?
     write(out, "motion.bin", motion.encode(body)?.view_of(),
         "front knee ${motion.knee_low} to ${motion.knee_high} degrees, ankles move ${motion.ankle_drift * 1000.0} mm")?
 }
