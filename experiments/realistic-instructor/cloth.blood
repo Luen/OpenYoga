@@ -250,9 +250,9 @@ priv fn to_hem(p: V3, edges: Vec<Hem>, points: Vec<V3>) -> f64 {
 /// Encode every frame of a garment, and give its edges some thickness.
 ///
 /// Little endian: point count, index count, frame count, and zero. Then the
-/// indices, then each point's distance from an edge in metres, then 6 floats
-/// (position and normal) per point for each frame.
-/// Write the cloth in every frame. `seam` is the distance from the nearest seam.
+/// indices, then each point's distance from an edge in metres, then its distance
+/// from a seam (given by `seam`), then 6 floats (position and normal) per point
+/// for each frame.
 pub fn Drape.encode(d: Drape, seam: V3 -> f64) -> std.bytes.Bytes {
     let out = std.bytes.Bytes.new()
     let corners: Vec<u32> = []
@@ -343,6 +343,32 @@ pub fn seam_image() -> image.Image {
         }
     }
     image.Image { w: 512u32, h: 512u32, pixels: move pixels }
+}
+
+/// How far `inner` comes through this garment, in metres. It looks at every
+/// fifth frame, and leaves out points within `rim` of this garment's edge.
+pub fn Drape.poke(d: Drape, inner: Drape, rim: f64) -> f64
+    requires d.frames.len() == inner.frames.len()
+{
+    let edges = hems(d.mesh)
+    let far = d.mesh.points.map { p => to_hem(p, edges, d.mesh.points) }
+    let most: f64 = 0.0
+    let shell = Mesh { bones: 0, faces: d.mesh.faces.clone() }
+    for f in 0..d.frames.len() {
+        if f % 5 != 0 { continue }
+        shell.points = d.frames[f].clone()
+        let normals = shell.normals()
+        for p in inner.frames[f] {
+            let best: u64 = 0
+            let gap: f64 = 1.0
+            for k in 0..shell.points.len() {
+                let away = shell.points[k].sub(p).size()
+                if away < gap { gap = away; best = k }
+            }
+            if gap < 0.02 && far[best] > rim { most = std.f64.max(most, p.sub(shell.points[best]).dot(normals[best])) }
+        }
+    }
+    most
 }
 
 /// The furthest any point moves between the last frame and the first.

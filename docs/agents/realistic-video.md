@@ -182,6 +182,10 @@ These changed the picture more than any detail on the person:
   made. Store each point's distance from the seam and paint from that, so lines
   stay sharp on a coarse mesh. The distance must change smoothly: taking the
   nearest of two seams breaks the line. One flat cut through the leg gives both.
+- **Shape the top.** A straight hem and straight sides look like a box. Ours dips
+  in front, curves up over the hips, and comes in at the waist. Run the coarse
+  cage past the hem, or the edge turns ragged. The build stops if the leggings
+  come through the top.
 - **Match fabric to garment.** The top needs to fold easily. The leggings went
   lumpy with the same settings.
 - **Put samples where the noise is.** Hair, eyes, and skin edges need about 64

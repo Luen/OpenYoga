@@ -102,6 +102,9 @@ pub fn build(assets: str, out: str) needs { std.sys.Fs, std.sys.Stdio } fails { 
     let drape = Cloth.new(outfit.cage, JERSEY, { p => fit.slack(p) }).drape(body, motion.poses).dress(outfit.top, body, motion.poses)
     write_drape(out, "top.bin", drape, { _p => 1.0 })?
     let tights = Cloth.new(outfit.inner, STRETCH, { p => fit.crease(p) }).drape(body, motion.poses).dress(outfit.leggings, body, motion.poses)
+    let poke = drape.poke(tights, 0.010)
+    std.sys.Stdio.write_out("leggings come ${poke * 1000.0} mm through the top\n") catch { std.sys.IoError { .. } => fail BadAsset { what: "cannot print" } }
+    if poke > 0.0 { fail BadAsset { what: "the leggings poke through the top" } }
     write_drape(out, "leggings.bin", tights, { p => fit.seam(p) })?
     write(out, "motion.bin", motion.encode(body)?.view_of(),
         "front knee ${motion.knee_low} to ${motion.knee_high} degrees, ankles move ${motion.ankle_drift * 1000.0} mm")?

@@ -125,3 +125,22 @@ test "each leg has one seam in front and one on the inside" {
         assert f.seam(v3(-0.05, y, 0.02)) == f.seam(v3(0.05, y, 0.02)) // the same on both legs
     }
 }
+
+test "cloth underneath is noticed when it comes through" {
+    let outer = Cloth.new(square(), STRETCH, { _ => 0.0 }).drape(one_bone(), still(6))
+    let way = outer.frames[0][60]
+    let shell = Mesh { bones: 0, faces: outer.mesh.faces.clone(), points: outer.frames[0].clone() }
+    let up = shell.normals()[60]
+    for (shift, found) in [(0.004f64, true), (-0.004f64, false)] {
+        let inner = Drape { mesh: square(), spread: 0.01, frames: [] }
+        for _ in 0..6 { inner.frames.push([way.add(up.mul(shift))]) }
+        assert (outer.poke(inner, 0.02) > 0.003) == found
+    }
+}
+
+test "the top's hem is lowest in the middle" {
+    let f = Fit { waist: 1.05, hem: 0.12, shoulder: v3(0.16, 1.40, 0.0), neck: v3(0.0, 1.52, 0.0), hip: v3(0.09, 0.90, 0.0), knee: v3(0.09, 0.50, 0.0), ankle: v3(0.09, 0.08, 0.0) }
+    assert f.top(v3(0.0, 0.99, 0.1)) > 0.0 && f.top(v3(0.15, 0.99, 0.0)) < 0.0
+    // It still covers the top of the leggings at the sides.
+    assert f.top(v3(0.15, 1.03, 0.0)) > 0.0
+}
