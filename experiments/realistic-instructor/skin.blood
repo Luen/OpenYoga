@@ -63,7 +63,7 @@ priv fn spots(b: Body) -> Vec<Spot> fails { BadAsset } {
         out.push(Spot { at: put.ear, size: 0.022, flush: 0.40 })
         // Thin skin around the eyes is a little darker and redder.
         out.push(Spot { at: eye.add(v3(-0.002 * x, -0.010, 0.014)), size: 0.010, flush: 0.18, tan: 0.24 })
-        out.push(Spot { at: eye.add(v3(0.0, 0.007, 0.014)), size: 0.010, flush: 0.20, tan: 0.20 })
+        out.push(Spot { at: eye.add(v3(0.0, 0.007, 0.014)), size: 0.010, flush: 0.06, tan: 0.16 })
     }
     for tag in ["L", "R"] {
         let elbow = b.head_of("lowerarm01.$tag")?
@@ -338,8 +338,8 @@ pub fn skin_maps(b: Body, skin: Mesh, pixels: u64) -> SkinMaps fails { BadAsset 
             for q in uppers { if p.sub(q).size() < fold { fold = p.sub(q).size(); under = q } }
             if p.y > under.y {
                 let crease = std.f64.exp(-(fold - 0.0060) * (fold - 0.0060) / 0.0000014)
-                z.tan += 0.55 * crease
-                z.flush += 0.40 * crease
+                z.tan += 0.40 * crease
+                z.flush += 0.12 * crease
             }
             z.lid = 1.0 - soft_step(0.0008, 0.0024, gap)
         }
