@@ -37,6 +37,8 @@ source code, and issue trackers.
 | **[Blender](https://www.blender.org/)** (fallback) | Most complete choice for people, clothing, hair, and motion capture. [Our test](agents/realistic-video.md#test-3-the-same-scene-in-blender) looked better close up than the first Bloodshot studio film, but needs Python. It has not been compared with the newer one |
 | **[Sculta](https://github.com/wrong-nebula/sculta)** | Modelling for AI agents. Suited to solid objects such as props, not people. [Forma](https://github.com/Maathony/forma-rust-blender-) is its old name, and [RayCodes_Forma](https://github.com/47thtechcorner/RayCodes_Forma) is a tutorial |
 | **[BoneDry](https://github.com/wrong-nebula/bonedry) and [Jolteon](https://github.com/wrong-nebula/jolteon)** | Rigging and rendering tools from Sculta's author. Very new, and include no realistic person |
+| **[Vork](https://github.com/voyager-so/vork)** | The only other renderer here worth testing. Path tracing on Apple Silicon, with skin scattering, hair, animated characters, and motion blur. MIT or Apache-2.0. Written in Rust, so using it needs the maintainer's approval. Its guide warns that heavy scenes can fail on a Mac |
+| **[Marmor](https://github.com/AndreaDev3D/Marmor)** | A version of Sculta with more materials. GPL-3.0. For objects, not people. In its own blind test, judges preferred Blender's models 31 times out of 36 |
 | **[blender-blood](https://github.com/codejunkie99/blender-blood)** | Very early, with no licence detected |
 | **MetaHuman** | Possibly the most realistic, but [its hardware guide](https://dev.epicgames.com/documentation/metahuman/metahuman-hardware-requirements-in-unreal-engine) asks for more than our 16 GB M2 test Mac. Its licence page could not be read |
 
@@ -68,6 +70,14 @@ Before using Retake, note:
   music service. Their rights are unclear, so use only its code-made instruments.
 - Avoid its AGPL-3.0 strings (Cremona) until the project licence is chosen.
 - Keep it as a separate tool. Copying its code into the app would bring in the GPL.
+
+We also looked through a [list of apps like Blender](https://bugsinside.com/search/?q=blender).
+The rest are modelling, landscape, building, or game tools, judged only from their
+short descriptions. None offers a realistic person. Two could help if we ever sculpt
+by hand: [OxyBrush](https://github.com/crisprintsstuff/OxyBrush) and
+[Rust3D](https://github.com/eedali/Rust3D), both Apache-2.0 and written in Rust.
+
+BoneDry, listed above, also describes ways to bend joints without losing width.
 
 ### Realistic people
 
