@@ -104,7 +104,7 @@ priv fn Strands.add(mut s: Strands, path: Vec<V3>, sides: Vec<V3>, tone: f64, mi
             let (sn, cs) = std.f64.sin_cos(c.to_f64() * 2.0 * std.f64.PI / 3.0)
             let normal = sides[k].mul(cs).add(up.mul(sn))
             put_v3(mut s.corners, path[k].add(normal.mul(thick(t))))
-            put_v3(mut s.corners, if middle is .Some(m) { normal.lerp(path[k].sub(m).unit(), 0.65).unit() } else { normal })
+            put_v3(mut s.corners, if middle is .Some(m) { normal.lerp(path[k].sub(m).unit(), 0.50).unit() } else { normal })
             put(mut s.corners, tone + c.to_f64() * 0.0005)
             put(mut s.corners, t)
         }
@@ -240,7 +240,8 @@ pub fn hair(scalp: Scalp, skin: Mesh, head: u64) -> Strands {
         quads.push(f)
         reach.push(area)
     }
-    let back = v3(0.0, 0.30, -1.0).unit()
+    // A high bun shows from the front as well as the side.
+    let back = v3(0.0, 1.0, -1.0).unit()
     let s = Strands {}
     let uneven = noise.Noise { seed: 19u32 }
     let roots: u64 = 0
@@ -277,7 +278,7 @@ pub fn hair(scalp: Scalp, skin: Mesh, head: u64) -> Strands {
             let aim = if angle > 0.001 {
                 way.mul(std.f64.sin((1.0 - t) * angle)).add(back.mul(std.f64.sin(t * angle))).unit()
             } else { way }
-            let lift = 0.0008 + lock * std.f64.sin(std.f64.PI * t) + 0.0060 * std.f64.sin(std.f64.PI * std.f64.min(1.0, t * 1.15) * 0.5) * std.f64.min(1.0, angle)
+            let lift = 0.0008 + lock * std.f64.sin(std.f64.PI * t) + 0.0095 * std.f64.sin(std.f64.PI * std.f64.min(1.0, t * 1.15) * 0.5) * std.f64.min(1.0, angle)
                 + 0.03 * std.f64.max(0.0, t - 0.8)
             path.push(centre.add(aim.mul(skull.radius(aim) + lift)))
         }
@@ -306,7 +307,7 @@ pub fn hair(scalp: Scalp, skin: Mesh, head: u64) -> Strands {
         short(mut s, mut rng, skull, centre, root.sub(centre).unit(), v3(0.0, 0.25, -1.0), 1)
     }
 
-    let bun = centre.add(back.mul(skull.radius(back) + 0.024))
+    let bun = centre.add(back.mul(skull.radius(back) + 0.026))
     let side = back.cross(v3(1.0, 0.0, 0.0)).unit()
     let other = back.cross(side)
     for _ in 0..BUN_GUIDES {
@@ -318,8 +319,8 @@ pub fn hair(scalp: Scalp, skin: Mesh, head: u64) -> Strands {
             let t = k.to_f64() / 19.0
             let (st, ct) = std.f64.sin_cos(start + t * 2.6 * std.f64.PI)
             let (sw, cw) = std.f64.sin_cos(around + t * 2.2)
-            let ring = 0.0165 + thick * cw
-            path.push(bun.add(side.mul(ct * ring)).add(other.mul(st * ring)).add(back.mul(thick * 1.25 * sw)))
+            let ring = 0.0200 + thick * 1.2 * cw
+            path.push(bun.add(side.mul(ct * ring)).add(other.mul(st * ring)).add(back.mul(thick * 1.6 * sw)))
         }
         grow(mut s, mut rng, path, bun, 10, 0.0016)
     }
@@ -360,7 +361,7 @@ pub fn brows(b: Body, skin: Mesh) -> Strands {
             // `t` runs from beside the nose to the outer tip.
             let t = rng.unit()
             let across = rng.unit() - 0.5
-            let wide = 0.0078 * std.f64.min(1.0, 0.55 + t * 2.5) * (1.0 - 0.80 * t * t)
+            let wide = 0.0088 * std.f64.min(1.0, 0.55 + t * 2.5) * (1.0 - 0.80 * t * t)
             let x = std.f64.abs(eye.x) - 0.0175 + 0.0415 * t
             let arch = 0.0128 + 0.0052 * std.f64.sin(std.f64.PI * std.f64.min(1.0, t * 0.80 + 0.02)) - 0.0035 * t * t
             let y = eye.y + arch + across * wide
@@ -377,7 +378,7 @@ pub fn brows(b: Body, skin: Mesh) -> Strands {
                 path.push(v3(px, py, face_at(face, px, py) + 0.0001 + 0.0006 * std.f64.sin(std.f64.PI * d * 0.7)))
                 sides.push(v3(-std.f64.sin(bend) * out, std.f64.cos(bend), 0.0))
             }
-            s.add(path, sides, 0.0, .None, { d => 0.000048 * (1.0 - 0.75 * d) })
+            s.add(path, sides, 0.0, .None, { d => 0.000066 * (1.0 - 0.75 * d) })
         }
     }
     s

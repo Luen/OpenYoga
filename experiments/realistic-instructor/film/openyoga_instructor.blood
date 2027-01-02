@@ -250,7 +250,7 @@ impl bloodshot.Painter for Room {
             let head = v(m[h+9], m[h+10], m[h+11])
             let eye = if r.close { head.add(v(0.42, 0.10, 1.25)) } else { v(0.42, 1.22, 5.1) }
             let aim = if r.close { head.add(v(0.0, 0.02, 0.0)) } else { v(0.05, 0.80, 0.0) }
-            let cam = bloodshot.Camera3D.photograph(eye, aim, aim.sub(eye).length(), 0.024, if r.close { 0.070 } else { 0.066 }, 0.0)
+            let cam = bloodshot.Camera3D.photograph(eye, aim, aim.sub(eye).length(), 0.024, if r.close { 0.070 } else { 0.066 }, if r.close { 5.6 } else { 2.8 })
             stage.scene3d.begin(cam, bloodshot.Trace3D {
                 // The camera is still, so the same samples every frame stop the room from shimmering.
                 sample_key: .Some(1),
@@ -282,8 +282,8 @@ impl bloodshot.Painter for Room {
             let up = v(0.0, 1.0, 0.0)
             let chest = v(0.0, 1.0, 0.0)
             // Soft daylight from the window side, a weak fill, and low sun.
-            stage.scene3d.push_area_light(r.card, bloodshot.AreaLight { position: v(-2.9, 2.3, 2.3), target: chest, up, width: 2.4, height: 2.4, flux: v(74.0, 72.0, 70.0), cast_shadow: false })
-            stage.scene3d.push_area_light(r.card, bloodshot.AreaLight { position: v(3.2, 1.8, 2.4), target: chest, up, width: 2.4, height: 2.4, flux: v(9.0, 9.5, 10.6), cast_shadow: false })
+            stage.scene3d.push_area_light(r.card, bloodshot.AreaLight { position: v(-2.9, 2.3, 2.3), target: chest, up, width: 2.4, height: 2.4, flux: v(66.0, 64.2, 62.4), cast_shadow: false })
+            stage.scene3d.push_area_light(r.card, bloodshot.AreaLight { position: v(3.2, 1.8, 2.4), target: chest, up, width: 2.4, height: 2.4, flux: v(16.0, 16.6, 18.0), cast_shadow: false })
             stage.scene3d.directional(r.card, v(0.80, -0.36, -0.30).unit(), 0.5, v(7.5, 6.2, 4.6))
             stage.set_cinema_grade(bloodshot.gpu.CinemaGrade { log_contrast: 1.14, bloom_threshold: 1.4, bloom_intensity: 0.04, star_intensity: 0.0, vignette: 0.14, grain: 0.006 })
         }

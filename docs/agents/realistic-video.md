@@ -156,6 +156,10 @@ These changed the picture more than any detail on the person:
   short, fine hairs along the edge, and keep hair off the ears.
 - **Light hair as one surface.** Leaning each strand's normal towards the shape of
   the head removed most of the sparkle. Give each strand its own shade.
+- **Show the hairstyle from the front.** With a low bun, she seemed to have a buzz
+  cut when facing the camera. A high bun fixed it.
+- **Use a little focus blur.** An f/2.8 lens softens the wall slightly and makes the
+  picture look filmed.
 - **Give skin relief, not just colour.** `skin.blood` bakes pores, creases, and lip
   lines into a normal map, and how shiny each area is into a second map. The
   slopes are worked out on her body, so no seams show.
@@ -168,7 +172,7 @@ These changed the picture more than any detail on the person:
   samples per pixel, but walls do not. With `adaptive_error: 0.02`, a still took 42
   seconds instead of 73 and looked nearly the same.
 
-Still to improve: hair in shade, and the face close up. A yoga teacher has not reviewed the
+Still to improve: the face close up. A yoga teacher has not reviewed the
 movement. Questions for them are in [the review sheet](../reviews/warrior-2.md).
 
 MakeHuman data with Bloodshot is the leading option, but no production tool has been
