@@ -40,6 +40,35 @@ source code, and issue trackers.
 | **[blender-blood](https://github.com/codejunkie99/blender-blood)** | Very early, with no licence detected |
 | **MetaHuman** | Possibly the most realistic, but [its hardware guide](https://dev.epicgames.com/documentation/metahuman/metahuman-hardware-requirements-in-unreal-engine) asks for more than our 16 GB M2 test Mac. Its licence page could not be read |
 
+### Other projects written in Blood
+
+The maintainer suggested these on 2 January 2027. We read their documentation,
+licences, and some source files, but ran none of them. All are less than two weeks
+old, and the claims about them are their own.
+
+| Project | Licence | Use to us |
+|---|---|---|
+| **[Retake](https://github.com/nodetool-ai/retake)** | GPL-3.0, with AGPL-3.0 strings | **Try for music.** Songs are written as code, and it exports WAV. Has a singing bowl, handpan, gong, bamboo flute, and piano |
+| **[Plasma](https://github.com/guapdad4000/plasma)** | MIT for code; some assets reserved | **Learn from.** Bends joints by blending rotations, so knees and elbows keep their width. Its [joint guide](https://github.com/guapdad4000/plasma/blob/HEAD/JOINT-SHAPE.md) is also a good checklist |
+| **[Bleedner](https://github.com/Poligoning/bleedner)** | MIT | **Learn from.** Describes an animation in words and reports sliding feet, twitching joints, wrong bends, and poor balance. Its people suit games, not realism |
+| **[BloodRig](https://github.com/Eliasdevai/bloodrig)** | AGPL-3.0; its output is free to use | Stylised game characters. Ideas only: do not copy its code |
+| **[Blood Blender](https://github.com/lassejlv/blood-blender)** | GPL-3.0 | Watch. A port of Blender that reports 65% of features done, but only 41% of rendering |
+| **[Bloodyframes](https://github.com/tuancookiez-hub/bloodyframes)**, **[Arteria](https://github.com/regueiroangel/arteria)**, **[Scar](https://github.com/OxFrancesco/scar)** | MIT | Perhaps later, for titles, captions, and a trailer |
+| **[Bloodmotion](https://github.com/bikinmotion/bloodmotion)** | Apache-2.0 | The same |
+| **[Vessel](https://github.com/mubarakmarafa/vessel)** | MIT | Abstract visuals that follow music. Perhaps later, for a meditation screen |
+| **[Basalt](https://github.com/osfv/basalt)** | MIT | Landscapes. Perhaps later, for outdoor backgrounds. Its download is for Windows only |
+| **[Sculptis](https://github.com/QromaDigital/sculptis)** | MIT | Solid objects. Could make props |
+| **[Scalpta](https://github.com/jhsu/scalpta)** | GPL-3.0 | The same |
+| **[Bloodpose](https://github.com/machillef/bloodpose)** | MIT | Checks 3D models in a browser, on Linux only. We don't export models |
+| **[Blood Dungeon 3D](https://github.com/omd01/blood-dungeon-3d)** | MIT | A Windows game. Nothing we need |
+
+Before using Retake, note:
+
+- Its example songs include over 1,100 sound files in a folder named after Suno, an AI
+  music service. Their rights are unclear, so use only its code-made instruments.
+- Avoid its AGPL-3.0 strings (Cremona) until the project licence is chosen.
+- Keep it as a separate tool. Copying its code into the app would bring in the GPL.
+
 ### Realistic people
 
 CC0 MakeHuman body data, read by our own Blood code, was the best starting point
@@ -65,6 +94,8 @@ text of its own, so we replaced it with one we painted in code.
 - Google's speech service is the simplest place to start for voices.
   [ElevenLabs](https://elevenlabs.io/creative-terms) restricts some standalone
   sharing of files, so it needs written confirmation first.
+- [Retake](https://github.com/nodetool-ai/retake) could make original music from code,
+  with no cost per track. We have not tried it.
 - No music or voice has been generated yet.
 
 ### Render time
