@@ -12,3 +12,21 @@ test "the floor image matches the floor's shape" {
     let i = floor_image(64)
     assert i.w == 64u32 && i.h == 48u32 && i.pixels.len() == 64 * 48 * 4
 }
+
+test "the mat has a pale line inside its edge" {
+    let grain = noise.Noise { seed: 37u32 }
+    let line = mat_colour(grain, 0.5, 0.035)
+    let rubber = mat_colour(grain, 0.5, 0.20)
+    assert line.x > rubber.x * 1.2
+    assert rubber.y > rubber.x && rubber.y > rubber.z
+}
+
+test "plaster is subtle and its sides meet" {
+    let grain = noise.Noise { seed: 43u32 }
+    for i in 0..50 {
+        let v = i.to_f64() / 50.0
+        assert std.f64.abs(plaster(grain, 0.0, v) - plaster(grain, 1.0, v)) < 0.0001
+        let p = plaster(grain, v, 0.3)
+        assert p > 0.90 && p <= 1.0
+    }
+}

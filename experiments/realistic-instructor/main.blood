@@ -91,6 +91,8 @@ pub fn build(assets: str, out: str) needs { std.sys.Fs, std.sys.Stdio } fails { 
     write_image(out, "hair.png", hair_image(), "hair shades")?
 
     write_image(out, "hem.png", hem_image(), "painted hem")?
+    write_image(out, "mat.png", mat_image(3072), "painted mat")?
+    write_image(out, "plaster.png", plaster_image(1536), "brushed plaster")?
     write_image(out, "floor.png", floor_image(FLOOR_PIXELS), "painted oak floor")?
 
     let motion = warrior2(body)?

@@ -54,7 +54,7 @@ For a close-up of the face, create an empty file at
 | `body.blood` | Body, skeleton, and bone weights. The only file that knows about MakeHuman |
 | `clothes.blood` | Our own tank top and leggings |
 | `cloth.blood` | How the clothes hang, fold, and crease as she moves, and their hems |
-| `room.blood` | Our own oak floor |
+| `room.blood` | Our own oak floor, plaster wall, and yoga mat |
 | `eyes.blood` | Our own eyeballs and painted iris |
 | `skin.blood` | Our own skin: tone, blush, freckles, lips, nails, pores, and shine |
 | `hair.blood` | Our own hair, eyebrows, and eyelashes |

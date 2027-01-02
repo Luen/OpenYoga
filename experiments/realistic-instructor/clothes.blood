@@ -96,6 +96,39 @@ priv fn wrap(cloth: Mesh, skin: Mesh, arms: Vec<bool>, loose: V3 -> f64) -> Mesh
     out
 }
 
+/// Draw `cloth` in to 2 mm off the skin where `amount` is 1, and leave it where
+/// it is 0.
+priv fn hug(cloth: Mesh, skin: Mesh, amount: V3 -> f64) -> Mesh {
+    let normals = skin.normals()
+    let out = cloth.part(cloth.faces.clone())
+    for i in 0..out.points.len() {
+        let p = out.points[i]
+        let share = amount(p)
+        if share <= 0.0 { continue }
+        let spot = v3(0.0, 0.0, 0.0)
+        let way = v3(0.0, 0.0, 0.0)
+        let total: f64 = 0.0
+        for k in 0..skin.points.len() {
+            let q = skin.points[k]
+            if std.f64.abs(q.y - p.y) > 0.03 { continue }
+            let far = q.sub(p).size() / 0.009
+            if far > 4.0 { continue }
+            let near = std.f64.exp(-far * far)
+            spot = spot.add(q.mul(near))
+            way = way.add(normals[k].mul(near))
+            total += near
+        }
+        if total < 1.0e-6 { continue }
+        let n = way.unit()
+        let off = p.sub(spot.mul(1.0 / total)).dot(n)
+        out.points[i] = p.add(n.mul((0.002 - off) * share))
+    }
+    out
+}
+
+/// How closely the leggings grip, from 0 to 1. They are tightest at the ankle.
+pub fn Fit.grip(f: Fit, p: V3) -> f64 { ease((f.hem + 0.15 - p.y) / 0.12) }
+
 /// `cage` and `inner` are coarser copies of the top and the leggings, used to
 /// work out their folds.
 pub struct Outfit { pub top: Mesh, pub cage: Mesh, pub leggings: Mesh, pub inner: Mesh }
@@ -126,8 +159,8 @@ pub fn Outfit.make(b: Body, f: Fit) -> Outfit {
     let top = wrap(rough, skin, arms, { p => f.hang(p) })
     let coarse = legs.part(legs.faces.filter { face => f.top(legs.points[face.at[0]]) > -0.01 })
     Outfit {
-        leggings: cloth.cut(cloth.points.map { p => f.legs(p) })
-        inner: legs.part(legs.faces.filter { face => f.legs(legs.points[face.at[0]]) > -0.02 })
+        leggings: hug(cloth.cut(cloth.points.map { p => f.legs(p) }), skin, { p => f.grip(p) })
+        inner: hug(legs.part(legs.faces.filter { face => f.legs(legs.points[face.at[0]]) > -0.02 }), skin, { p => f.grip(p) })
         top: top.cut(top.points.map { p => f.top(p) }).largest()
         cage: wrap(coarse, skin, arms, { p => f.hang(p) })
     }

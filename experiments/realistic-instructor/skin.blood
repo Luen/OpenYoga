@@ -44,6 +44,9 @@ priv fn spots(b: Body) -> Vec<Spot> fails { BadAsset } {
     let m = b.marks
     let out: Vec<Spot> = [
         Spot { at: m.nose, size: 0.013, flush: 0.42, freckle: 0.7, pore: 1.0 }
+        // Little light reaches inside the nostrils.
+        Spot { at: m.nose.add(v3(0.0105, -0.0035, -0.0115)), size: 0.0036, flush: 0.9, tan: 2.3 }
+        Spot { at: m.nose.add(v3(-0.0105, -0.0035, -0.0115)), size: 0.0036, flush: 0.9, tan: 2.3 }
         Spot { at: m.nose.add(v3(0.0, 0.022, -0.008)), size: 0.016, freckle: 0.9, pore: 0.6 }
         Spot { at: m.lip_bottom.sub(v3(0.0, 0.022, 0.0)), size: 0.014, flush: 0.18, pore: 0.4 }
         Spot { at: m.nose.add(v3(0.0, 0.075, -0.02)), size: 0.040, tan: 0.12, pore: 0.4, freckle: 0.2 }
@@ -296,9 +299,14 @@ pub fn skin_maps(b: Body, skin: Mesh, pixels: u64) -> SkinMaps fails { BadAsset 
     }
 
     let lids: Vec<V3> = []
+    let uppers: Vec<V3> = []
     for i in 0..b.lash_lines.len() {
         let line = lid_edge(b.lash_lines[i], b.eyes[i / 2].0).map { k => b.lash_lines[i][k] }
-        for k in 1..line.len() { for t in 0..6 { lids.push(line[k - 1].lerp(line[k], t.to_f64() / 5.0)) } }
+        for k in 1..line.len() { for t in 0..6 {
+            let q = line[k - 1].lerp(line[k], t.to_f64() / 5.0)
+            lids.push(q)
+            if i % 2 == 1 { uppers.push(q) }
+        } }
     }
     let zones: Vec<Zone> = Vec.with_capacity(skin.points.len())
     for i in 0..skin.points.len() {
@@ -324,6 +332,15 @@ pub fn skin_maps(b: Body, skin: Mesh, pixels: u64) -> SkinMaps fails { BadAsset 
         if p.y > b.eyes[0].0.y - 0.03 {
             let gap: f64 = 1.0
             for q in lids { gap = std.f64.min(gap, p.sub(q).size()) }
+            // The upper lid folds a few millimetres above the lashes.
+            let fold: f64 = 1.0
+            let under = p
+            for q in uppers { if p.sub(q).size() < fold { fold = p.sub(q).size(); under = q } }
+            if p.y > under.y {
+                let crease = std.f64.exp(-(fold - 0.0060) * (fold - 0.0060) / 0.0000014)
+                z.tan += 0.55 * crease
+                z.flush += 0.40 * crease
+            }
             z.lid = 1.0 - soft_step(0.0008, 0.0024, gap)
         }
         zones.push(z)

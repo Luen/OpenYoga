@@ -53,3 +53,49 @@ pub fn floor_image(wide: u64) -> image.Image {
     }
     image.Image { w: wide.to_u32(), h: high.to_u32(), pixels: move pixels }
 }
+
+/// Size of the mat in metres, which the film must match.
+pub const MAT_WIDE: f64 = 1.95
+pub const MAT_DEEP: f64 = 0.68
+
+priv fn paint(wide: u64, high: u64, colour: (f64, f64) -> V3) -> image.Image {
+    let pixels: Vec<u8> = Vec.with_capacity(wide * high * 4)
+    for j in 0..high { for i in 0..wide {
+        let c = colour((i.to_f64() + 0.5) / wide.to_f64(), (j.to_f64() + 0.5) / high.to_f64())
+        for value in [c.x, c.y, c.z] { pixels.push(byte(value)) }
+        pixels.push(255u8)
+    } }
+    image.Image { w: wide.to_u32(), h: high.to_u32(), pixels: move pixels }
+}
+
+/// Her mat: speckled green rubber with a pale line inside its edge and a short
+/// mark at the middle of each long side.
+pub fn mat_colour(grain: noise.Noise, x: f64, y: f64) -> V3 {
+    let worn = grain.simplex3((x / 0.23).to_f32(), (y / 0.17).to_f32(), 3.0).value.to_f64()
+    let fleck = grain.simplex3((x / 0.0035).to_f32(), (y / 0.0035).to_f32(), 8.0).value.to_f64()
+    let c = v3(0.494, 0.557, 0.463).mul(1.0 + 0.030 * worn + 0.050 * fleck)
+    let edge = std.f64.min(std.f64.min(x, MAT_WIDE - x), std.f64.min(y, MAT_DEEP - y))
+    let line = std.f64.abs(edge - 0.035) < 0.0016
+    let middle = std.f64.abs(x - MAT_WIDE * 0.5) < 0.0016 && edge > 0.035 && edge < 0.085
+    if line || middle { c.lerp(v3(0.80, 0.82, 0.74), 0.70) } else { c }
+}
+/// The film's mat runs along the image from top to bottom, `long` pixels.
+pub fn mat_image(long: u64) -> image.Image {
+    let grain = noise.Noise { seed: 37u32 }
+    paint((long.to_f64() * MAT_DEEP / MAT_WIDE).to_u64(), long, { u, v => mat_colour(grain, v * MAT_WIDE, u * MAT_DEEP) })
+}
+
+/// Brushed plaster, 8 m square, as a multiplier near 1. Its left and right edges
+/// meet, because the film repeats it along the wall.
+pub fn plaster(grain: noise.Noise, u: f64, v: f64) -> f64 {
+    let (sn, cs) = std.f64.sin_cos(u * 2.0 * std.f64.PI)
+    let sum: f64 = 0.955
+    for (size, depth) in [(0.60f64, 0.020f64), (0.17f64, 0.014f64), (0.035f64, 0.010f64)] {
+        sum += depth * grain.simplex3((cs * 1.273 / size).to_f32(), (sn * 1.273 / size).to_f32(), (v * 8.0 / size).to_f32()).value.to_f64()
+    }
+    sum
+}
+pub fn plaster_image(wide: u64) -> image.Image {
+    let grain = noise.Noise { seed: 43u32 }
+    paint(wide, wide, { u, v => v3(1.0, 1.0, 1.0).mul(plaster(grain, u, v)) })
+}

@@ -166,6 +166,10 @@ These changed the picture more than any detail on the person:
 - **Press the lips together.** A gap of under a millimetre shows as a black slit.
 - **Shade the top of the eyeball** and keep irises dull. Bright, orange eyes look
   fake.
+- **Give plain surfaces some life.** Faint variation in the wall's plaster, a
+  speckled mat with printed lines, and folds in her eyelids all help.
+- **Make leggings grip at the ankle** and keep them dull. Ours flared like trousers
+  and shone like satin.
 - **Match fabric to garment.** The top needs to fold easily. The leggings went
   lumpy with the same settings.
 - **Put samples where the noise is.** Hair, eyes, and skin edges need about 64
