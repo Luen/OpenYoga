@@ -1,0 +1,14 @@
+namespace instructor
+
+test "the floor has dark joints and warm planks" {
+    let grain = noise.Noise { seed: 31u32 }
+    let joint = oak(grain, 1.0, 0.1501)
+    let plank = oak(grain, 1.0, 0.2250)
+    assert plank.x > plank.y && plank.y > plank.z
+    assert joint.x < plank.x * 0.6
+}
+
+test "the floor image matches the floor's shape" {
+    let i = floor_image(64)
+    assert i.w == 64u32 && i.h == 48u32 && i.pixels.len() == 64 * 48 * 4
+}

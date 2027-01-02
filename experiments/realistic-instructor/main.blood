@@ -8,6 +8,7 @@ namespace instructor
 /// An adult woman.
 const SHAPE: Shape = Shape { age: 0.74, muscle: 0.62, weight: 0.44, height: 0.52, proportions: 0.72 }
 const SKIN_PIXELS: u64 = 4096
+const FLOOR_PIXELS: u64 = 4096
 
 /// Shapes that shut both eyes.
 priv fn shut_eyes() -> Vec<Target> {
@@ -80,6 +81,11 @@ pub fn build(assets: str, out: str) needs { std.sys.Fs, std.sys.Stdio } fails { 
     write(out, "eye.png", eye, "painted iris")?
     let painted = image.png_encode(skin_image(body, skin, SKIN_PIXELS)?) catch { _ => fail BadAsset { what: "cannot encode the skin image" } }
     write(out, "skin.png", painted, "painted skin")?
+
+    let oak_floor = image.png_encode(floor_image(FLOOR_PIXELS)) catch { _ => fail BadAsset { what: "cannot encode the floor image" } }
+    let hem = image.png_encode(hem_image()) catch { _ => fail BadAsset { what: "cannot encode the hem image" } }
+    write(out, "hem.png", hem, "painted hem")?
+    write(out, "floor.png", oak_floor, "painted oak floor")?
 
     let motion = warrior2(body)?
     if motion.knee_low < FRONT_KNEE - KNEE_SPARE || motion.knee_high > FRONT_KNEE + KNEE_SPARE { fail BadAsset { what: "the front knee misses its target angle" } }

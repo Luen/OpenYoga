@@ -2,7 +2,7 @@
 /// eyebrows and eyelashes. Every strand is a thin three-sided tube.
 namespace instructor
 
-const SCALP_ROOTS: u64 = 4200
+const SCALP_ROOTS: u64 = 5200
 const BUN_GUIDES: u64 = 520
 
 /// Where hair grows, measured from the centre of the skull in metres.
@@ -39,7 +39,7 @@ pub fn Scalp.inside(s: Scalp, p: V3) -> f64 {
 pub fn Scalp.paint(s: Scalp, m: Mesh, head: u64) -> Vec<V3> {
     let out: Vec<V3> = []
     for i in 0..m.points.len() {
-        let cover = if m.weight(i, head) > 0.5 { std.f64.clamp((s.inside(m.points[i]) - 0.002) / 0.016, 0.0, 1.0) } else { 0.0 }
+        let cover = if m.weight(i, head) > 0.5 { std.f64.clamp((s.inside(m.points[i]) - 0.001) / 0.024, 0.0, 1.0) } else { 0.0 }
         out.push(v3(1.0 - cover * 0.84, 1.0 - cover * 0.90, 1.0 - cover * 0.93))
     }
     out
@@ -127,7 +127,7 @@ priv fn grow(mut s: Strands, mut rng: std.rand.Rng, path: Vec<V3>, centre: V3, s
         let wave_a = rng.normal() * 0.00035
         let wave_b = rng.normal() * 0.00035
         let phase = rng.unit() * 6.28
-        let radius = 0.000055 * rng.range_f64(0.8, 1.25)
+        let radius = 0.000046 * rng.range_f64(0.8, 1.25)
         let strand: Vec<V3> = []
         for k in 0..path.len() {
             let t = length[k] / total
@@ -186,8 +186,9 @@ pub fn hair(scalp: Scalp, skin: Mesh, head: u64) -> Strands {
     }
     let back = v3(0.0, 0.30, -1.0).unit()
     let s = Strands {}
+    let uneven = noise.Noise { seed: 19u32 }
     let roots: u64 = 0
-    for _ in 0..9000 {
+    for _ in 0..14000 {
         if roots == SCALP_ROOTS { break }
         let pick = rng.unit() * area
         let low: u64 = 0
@@ -199,8 +200,10 @@ pub fn hair(scalp: Scalp, skin: Mesh, head: u64) -> Strands {
         let q = quads[low].at
         let u = rng.unit()
         let root = skin.points[q[0]].lerp(skin.points[q[1]], u).lerp(skin.points[q[3]].lerp(skin.points[q[2]], u), rng.unit())
-        let inside = scalp.inside(root)
-        let keep = rng.unit() < std.f64.clamp((inside + 0.002) / 0.010, 0.12, 1.0)
+        // A real hairline wanders, and thins out gradually.
+        let wander = uneven.simplex3((root.x * 70.0).to_f32(), (root.y * 70.0).to_f32(), (root.z * 70.0).to_f32()).value.to_f64()
+        let inside = scalp.inside(root) + 0.0035 * wander
+        let keep = rng.unit() < std.f64.clamp((inside + 0.002) / 0.020, 0.06, 1.0)
         if inside <= -0.002 || !keep || root.y <= centre.y - 0.085 { continue }
         roots += 1
         let way = root.sub(centre).unit()
@@ -215,7 +218,20 @@ pub fn hair(scalp: Scalp, skin: Mesh, head: u64) -> Strands {
                 + 0.03 * std.f64.max(0.0, t - 0.8)
             path.push(centre.add(aim.mul(skull.radius(aim) + lift)))
         }
-        grow(mut s, mut rng, path, centre, 7, 0.0022)
+        let edge = inside < 0.010
+        grow(mut s, mut rng, path, centre, if edge { 5 } else { 8 }, if edge { 0.0034 } else { 0.0024 })
+        // A few short hairs have come loose.
+        if roots % 26 != 0 { continue }
+        let stray: Vec<V3> = []
+        let long = rng.range_f64(0.35, 0.60)
+        let rise = rng.range_f64(0.003, 0.011)
+        let drift = rng.normal() * 0.006
+        for k in 0..12 {
+            let t = k.to_f64() / 11.0
+            let aim = way.mul(std.f64.sin((1.0 - t * long) * std.f64.max(angle, 0.05))).add(back.mul(std.f64.sin(t * long * std.f64.max(angle, 0.05)))).unit()
+            stray.push(centre.add(aim.mul(skull.radius(aim) + 0.003 + rise * t * t)).add(v3(drift * t * t, 0.0, 0.0)))
+        }
+        grow(mut s, mut rng, stray, centre, 1, 0.0006)
     }
 
     let bun = centre.add(back.mul(skull.radius(back) + 0.024))
