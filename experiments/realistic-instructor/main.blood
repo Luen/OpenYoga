@@ -117,11 +117,13 @@ pub fn build(assets: str, out: str) needs { std.sys.Fs, std.sys.Stdio, std.tasks
 pub fn clay(out: str) needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { BadAsset } {
     let s = anatomy()
     let f = Frame.new()
-    let skin = rest_skin(s, 0.003)
+    let skin = rest_skin(s, 0.0022)
     let n = skin.normals()
     std.sys.Stdio.eprintln("${skin.points.len()} points, ${skin.faces.len()} faces")
     let hand = f.hand(0.085, 0.01, 0.0)
     write_image(out, "clay_full.png", skin.clay(n, s, v3(0.0, 0.0, 1.0), v3(0.0, 0.79, 0.0), 1.66, 1100, 1000), "front")?
+    write_image(out, "clay_side.png", skin.clay(n, s, v3(1.0, 0.0, 0.0), v3(0.0, 0.79, 0.0), 1.66, 700, 1000), "side")?
+    write_image(out, "clay_turn.png", skin.clay(n, s, v3(0.8, 0.05, 1.0), v3(0.0, 0.79, 0.0), 1.66, 900, 1000), "three-quarter")?
     write_image(out, "clay_back.png", skin.clay(n, s, v3(0.45, 0.05, -1.0), v3(0.0, 0.79, 0.0), 1.66, 1100, 1000), "back")?
     write_image(out, "clay_chest.png", skin.clay(n, s, v3(0.25, 0.10, 1.0), v3(0.06, 1.36, 0.0), 0.42, 1100, 800), "shoulders")?
     write_image(out, "clay_arm.png", skin.clay(n, s, v3(0.35, 0.25, 1.0), f.elbow, 0.42, 1100, 800), "arm")?

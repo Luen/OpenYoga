@@ -123,18 +123,21 @@ pub fn Trunk.make(old: Body) -> Trunk needs { std.tasks.Tasks } fails { BadAsset
     let bones = joints.len()
 
     let form = s.wrap(v3(-0.72, -0.02, -0.18), v3(0.72, 1.50, 0.22), 0.007)
+    // Clothes are fitted to this copy, so it needs the same flesh as her skin.
+    form.flesh(form.neighbours(), form.points.map { p => flesh_at(p) }, 0.007)
     attach(mut form, list, bones)
     let plain = bare_trunk()
     let tights = plain.wrap(v3(-0.30, 0.02, -0.20), v3(0.30, 1.56, 0.22), 0.018)
     let near = tights.neighbours()
     tights.soften(near, tights.points.map { _p => 1.0 }, 6)
+    tights.flesh(near, tights.points.map { p => flesh_at(p) }, 0.018)
     attach(mut tights, list, bones)
     for p in tights.points { tights.uvs.push(Uv { u: p.x + 0.5, v: p.y * 0.5 }) }
     for i in 0..tights.faces.len() { tights.faces[i].uv = tights.faces[i].at }
 
     // Keep only skin that shows, so the rest costs nothing.
     let fit = Fit.of(Body.bones_only(joints))?
-    let all = rest_skin(s, 0.002)
+    let all = rest_skin(s, 0.0016)
     let shown = all.part(all.faces.filter { face =>
         let p = all.points[face.at[0]]
         (fit.legs(p) < 0.02 && fit.top(p) < 0.02) && above_cut(p) < 0.01
@@ -246,7 +249,7 @@ pub fn Trunk.with_head(t: Trunk, old: Body) -> Body needs { std.tasks.Tasks } fa
     let band = zip(m, low, high.map { i => i + base })
     let plain = m.faces.slice(0, own_faces)
     for f in band { plain.push(f) }
-    cells(mut m, mut plain)
+    cells(mut m, mut plain)?
     m.faces = m.faces.slice(own_faces, m.faces.len())
     for f in plain { m.faces.push(f) }
     let near = m.neighbours()
@@ -296,11 +299,12 @@ pub fn zip(m: Mesh, low: Vec<u64>, high: Vec<u64>) -> Vec<Face> {
 
 /// Give every face its own small square of the right half of the skin image.
 /// There are no long texture seams to hide, and nothing stretches.
-priv fn cells(mut m: Mesh, mut faces: Vec<Face>) {
+priv fn cells(mut m: Mesh, mut faces: Vec<Face>) fails { BadAsset } {
     let side = SKIN_PIXELS.to_f64()
-    let inner: u64 = 7
+    let inner: u64 = 5
     let pitch = inner + 2
     let across = SKIN_PIXELS / pitch
+    if faces.len() > across * across { fail BadAsset { what: "the skin has ${faces.len()} faces, too many for its image" } }
     for i in 0..faces.len() {
         let x = ((i % across) * pitch + 1).to_f64() + 0.5
         let y = ((i / across) * pitch + 1).to_f64() + 0.5

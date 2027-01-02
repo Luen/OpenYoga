@@ -20,6 +20,15 @@ priv fn faults(m: Mesh) -> (u64, u64) {
     (open, twice)
 }
 
+/// The points along every side used by only one face.
+priv fn open_sides(m: Mesh) -> Vec<u64> {
+    let seen: Set<u64> = Set.new()
+    for f in m.faces { for k in 0..f.corners { let _ = seen.insert((f.at[k] << 32) | f.at[(k + 1) % f.corners]) } }
+    let out: Vec<u64> = []
+    for key in seen.items_view() { if !seen.contains(((key & 4294967295) << 32) | (key >> 32)) { out.push(key >> 32) } }
+    out
+}
+
 test "distances are negative inside and grow outside" {
     let s = one_ball()
     assert std.f64.abs(s.far(v3(0.08, 0.01, 0.0)) - 0.03) < 1.0e-9
@@ -110,5 +119,33 @@ test "skin follows its own side and keeps whole shares" {
         for i in 0..3 { assert std.f64.abs(m.weight(i, 0) + m.weight(i, 1) + m.weight(i, 2) + m.weight(i, 3) - 1.0) < 1.0e-9 }
         assert m.weight(0, 2) + m.weight(0, 3) < 1.0e-4
         assert m.weight(1, 0) + m.weight(1, 1) < 1.0e-4
+    }
+}
+
+test "her skin has no holes" {
+    provide { std.tasks.PoolTasks } {
+        let s = anatomy()
+        // The neck is open at the top of the box, where the head joins.
+        let hand = s.wrap(v3(0.48, 0.80, -0.14), v3(0.74, 1.14, 0.20), 0.0016)
+        let whole = s.wrap(v3(-0.72, -0.02, -0.18), v3(0.72, 1.70, 0.22), 0.004)
+        assert faults(whole).0 == 0
+        // The hand is cut only at the wrist, by the edge of its box.
+        let inside = hand.part(hand.faces.filter { f => hand.points[f.at[0]].x > 0.50 })
+        for e in open_sides(inside) { assert inside.points[e].x < 0.505 }
+    }
+}
+
+test "flesh hides small bumps and keeps the large shape" {
+    provide { std.tasks.PoolTasks } {
+        let s = one_ball()
+        let m = s.wrap(v3(-0.08, -0.08, -0.08), v3(0.08, 0.10, 0.08), 0.004)
+        let top: u64 = 0
+        for i in 0..m.points.len() { if m.points[i].x > m.points[top].x { top = i } }
+        let before = m.points[top].x
+        m.points[top].x += 0.006
+        m.flesh(m.neighbours(), m.points.map { _p => 0.008 }, 0.004)
+        // The 6 mm bump is gone, and the ball has barely shrunk.
+        assert m.points[top].x < before + 0.001
+        assert m.points[top].x > before - 0.004
     }
 }

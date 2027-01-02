@@ -137,11 +137,15 @@ priv fn hug(cloth: Mesh, skin: Mesh, amount: V3 -> f64) -> Mesh {
 }
 
 /// Push `cloth` out wherever it is less than `gap` from her body, so that bones
-/// such as her collarbones lift it instead of cutting through.
-priv fn lift(cloth: Mesh, body: Solid, gap: f64) -> Mesh needs { std.tasks.Tasks } {
+/// such as her collarbones lift it instead of cutting through. It works only
+/// where `amount` is above 0, because deeper flesh hides the bones elsewhere.
+priv fn lift(cloth: Mesh, body: Solid, gap: f64, amount: Vec<f64>) -> Mesh needs { std.tasks.Tasks } {
     let out = cloth.part(cloth.faces.clone())
-    out.points = std.tasks.par_map(cloth.points, { start =>
-        let p = start
+    let ids: Vec<u64> = []
+    for i in 0..cloth.points.len() { ids.push(i) }
+    out.points = std.tasks.par_map(ids, { i =>
+        let p = cloth.points[i]
+        if amount[i] <= 0.02 { return p }
         for _ in 0..3 {
             let far = body.far(p)
             if far >= gap { break }
@@ -155,24 +159,25 @@ priv fn lift(cloth: Mesh, body: Solid, gap: f64) -> Mesh needs { std.tasks.Tasks
 /// Pull `cloth` tight where `amount` is 1, so it bridges hollows the way a
 /// strap does instead of following every dip.
 priv fn taut(cloth: Mesh, body: Solid, gap: f64, amount: V3 -> f64) -> Mesh needs { std.tasks.Tasks } {
-    let out = lift(cloth, body, gap)
+    let pull = cloth.points.map { p => 0.5 * amount(p) }
+    let out = lift(cloth, body, gap, pull)
     let near = out.neighbours()
-    let pull = out.points.map { p => 0.5 * amount(p) }
-    for _ in 0..12 {
-        let old = out.points.clone()
-        for i in 0..old.len() {
-            if pull[i] <= 0.0 { continue }
-            let sum = v3(0.0, 0.0, 0.0)
-            for j in near[i] { sum = sum.add(old[j]) }
-            out.points[i] = old[i].lerp(sum.mul(1.0 / near[i].len().to_f64()), pull[i])
+    // Hold the edges still, or the cloth would shrink. They are trimmed later.
+    for side in hems(out) { pull[side.a] = 0.0; pull[side.b] = 0.0 }
+    for _ in 0..20 {
+        for _ in 0..6 {
+            let old = out.points.clone()
+            for i in 0..old.len() {
+                if pull[i] <= 0.0 { continue }
+                let sum = v3(0.0, 0.0, 0.0)
+                for j in near[i] { sum = sum.add(old[j]) }
+                out.points[i] = old[i].lerp(sum.mul(1.0 / near[i].len().to_f64()), pull[i])
+            }
         }
-        out = lift(out, body, gap)
+        out = lift(out, body, gap, pull)
     }
     out
 }
-
-/// How closely the leggings grip, from 0 to 1. They are tightest at the ankle.
-pub fn Fit.grip(f: Fit, p: V3) -> f64 { ease((f.hem + 0.15 - p.y) / 0.12) }
 
 /// `cage` and `inner` are coarser copies of the top and the leggings, used to
 /// work out their folds.
@@ -208,8 +213,8 @@ pub fn Outfit.make(b: Body, f: Fit) -> Outfit needs { std.tasks.Tasks } {
     // The cage runs past the hem, so the edge has something to follow.
     let coarse = legs.part(legs.faces.filter { face => f.top(legs.points[face.at[0]]) > -0.028 })
     Outfit {
-        leggings: lift(hug(cloth.cut(cloth.points.map { p => f.legs(p) }), skin, { p => f.grip(p) }), solid, 0.0018)
-        inner: lift(hug(legs.part(legs.faces.filter { face => f.legs(legs.points[face.at[0]]) > -0.02 }), skin, { p => f.grip(p) }), solid, 0.0018)
+        leggings: hug(cloth.cut(cloth.points.map { p => f.legs(p) }), skin, { _p => 1.0 })
+        inner: hug(legs.part(legs.faces.filter { face => f.legs(legs.points[face.at[0]]) > -0.02 }), skin, { _p => 1.0 })
         top: top.cut(top.points.map { p => f.top(p) }).largest()
         cage: taut(wrap(coarse, skin, arms, { p => f.hang(p) }), solid, 0.0040, { p => 1.0 - f.hang(p) })
     }
