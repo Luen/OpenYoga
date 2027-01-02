@@ -39,6 +39,10 @@ priv fn write(out: str, name: str, bytes: [u8], note: str) needs { std.sys.Fs, s
         std.sys.Stdio.write_out("$name: $note\n")?
     } catch { std.sys.IoError { .. } => fail BadAsset { what: "cannot write $out/$name" } }
 }
+priv fn write_image(out: str, name: str, i: image.Image, note: str) needs { std.sys.Fs, std.sys.Stdio } fails { BadAsset } {
+    let png = image.png_encode(i) catch { _ => fail BadAsset { what: "cannot encode $name" } }
+    write(out, name, png, note)?
+}
 priv fn write_mesh(out: str, name: str, m: Mesh, colour: Vec<V3>) needs { std.sys.Fs, std.sys.Stdio } fails { BadAsset } {
     write(out, name, m.encode(colour).view_of(), "${m.points.len()} points, ${m.faces.len()} faces")?
 }
@@ -59,6 +63,7 @@ pub fn build(assets: str, out: str) needs { std.sys.Fs, std.sys.Stdio } fails { 
 
     let shown = bare_skin(body, fit)?
     let skin = body.skin.part(shown).smooth()
+    press_lips(mut skin, body.marks)
     let scalp = Scalp.of(body)?
     write_mesh(out, "body.bin", skin, scalp.paint(skin, head))?
     write_strands(out, "hairmesh.bin", hair(scalp, skin, head))?
@@ -69,6 +74,7 @@ pub fn build(assets: str, out: str) needs { std.sys.Fs, std.sys.Stdio } fails { 
     let blinks: Vec<f64> = []
     for f in 0..FRAMES { blinks.push(blink(f.to_f64() / FPS.to_f64())) }
     let shut_skin = asleep.skin.part(shown).smooth()
+    press_lips(mut shut_skin, body.marks)
     write(out, "body_blink.bin", skin.encode_change(shut_skin, body.eyes, blinks).view_of(), "eyelids")?
     let bones = body.joints.len()
     let open_lashes = lashes(body, body, 0.0).mesh(bones, head)
@@ -77,22 +83,22 @@ pub fn build(assets: str, out: str) needs { std.sys.Fs, std.sys.Stdio } fails { 
     write(out, "lashes_blink.bin", open_lashes.encode_change(shut_lashes, body.eyes, blinks).view_of(), "eyelashes")?
 
     write_mesh(out, "eyes.bin", eyeballs(body)?, [])?
-    let eye = image.png_encode(eye_image()) catch { _ => fail BadAsset { what: "cannot encode the eye image" } }
-    write(out, "eye.png", eye, "painted iris")?
-    let painted = image.png_encode(skin_image(body, skin, SKIN_PIXELS)?) catch { _ => fail BadAsset { what: "cannot encode the skin image" } }
-    write(out, "skin.png", painted, "painted skin")?
+    write_image(out, "eye.png", eye_image(), "painted iris")?
+    let maps = skin_maps(body, skin, SKIN_PIXELS)?
+    write_image(out, "skin.png", maps.colour, "painted skin")?
+    write_image(out, "skin_relief.png", maps.relief, "pores and creases")?
+    write_image(out, "skin_shine.png", maps.shine, "how shiny the skin is")?
+    write_image(out, "hair.png", hair_image(), "hair shades")?
 
-    let oak_floor = image.png_encode(floor_image(FLOOR_PIXELS)) catch { _ => fail BadAsset { what: "cannot encode the floor image" } }
-    let hem = image.png_encode(hem_image()) catch { _ => fail BadAsset { what: "cannot encode the hem image" } }
-    write(out, "hem.png", hem, "painted hem")?
-    write(out, "floor.png", oak_floor, "painted oak floor")?
+    write_image(out, "hem.png", hem_image(), "painted hem")?
+    write_image(out, "floor.png", floor_image(FLOOR_PIXELS), "painted oak floor")?
 
     let motion = warrior2(body)?
     if motion.knee_low < FRONT_KNEE - KNEE_SPARE || motion.knee_high > FRONT_KNEE + KNEE_SPARE { fail BadAsset { what: "the front knee misses its target angle" } }
     if motion.ankle_drift > 0.0001 { fail BadAsset { what: "her feet slide" } }
-    let drape = Cloth.new(outfit.cage, { p => fit.slack(p) }).drape(body, motion.poses).dress(outfit.top, body, motion.poses)
+    let drape = Cloth.new(outfit.cage, JERSEY, { p => fit.slack(p) }).drape(body, motion.poses).dress(outfit.top, body, motion.poses)
     write_drape(out, "top.bin", drape)?
-    let tights = Cloth.new(outfit.inner, { p => fit.crease(p) }).drape(body, motion.poses).dress(outfit.leggings, body, motion.poses)
+    let tights = Cloth.new(outfit.inner, STRETCH, { p => fit.crease(p) }).drape(body, motion.poses).dress(outfit.leggings, body, motion.poses)
     write_drape(out, "leggings.bin", tights)?
     write(out, "motion.bin", motion.encode(body)?.view_of(),
         "front knee ${motion.knee_low} to ${motion.knee_high} degrees, ankles move ${motion.ankle_drift * 1000.0} mm")?

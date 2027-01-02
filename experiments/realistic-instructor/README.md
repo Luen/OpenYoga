@@ -37,8 +37,8 @@ cp out/* "$BLOODSHOT/target/openyoga/"
 cp film/openyoga_instructor.blood "$BLOODSHOT/src/examples/flagship/"
 cd "$BLOODSHOT"
 ./scripts/bloodshot build openyoga_instructor
-BLOODSHOT_SPP=24 ./target/openyoga_instructor --stills target/openyoga/stills --at f0,f75,f135
-BLOODSHOT_SPP=24 ./target/openyoga_instructor --render target/openyoga/warrior2.mp4
+./target/openyoga_instructor --stills target/openyoga/stills --at f0,f75,f135
+./target/openyoga_instructor --render target/openyoga/warrior2.mp4
 ```
 
 Check the stills before the full 1080p render, which took 87 minutes on an Apple
@@ -56,7 +56,7 @@ For a close-up of the face, create an empty file at
 | `cloth.blood` | How the clothes hang, fold, and crease as she moves, and their hems |
 | `room.blood` | Our own oak floor |
 | `eyes.blood` | Our own eyeballs and painted iris |
-| `skin.blood` | Our own skin: tone, blush, freckles, lips, and nails |
+| `skin.blood` | Our own skin: tone, blush, freckles, lips, nails, pores, and shine |
 | `hair.blood` | Our own hair, eyebrows, and eyelashes |
 | `warrior2.blood` | Movement, breathing, blinking, and timing |
 | `mesh.blood`, `linear.blood` | Smoothing, cutting, file output, and maths |

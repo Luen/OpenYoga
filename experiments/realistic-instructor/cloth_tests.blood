@@ -28,7 +28,7 @@ priv fn still(n: u64) -> Vec<Pose> {
 }
 
 test "cloth stays within its slack and off the body" {
-    let c = Cloth.new(square(), { p => (1.0 - p.y) * 5.0 })
+    let c = Cloth.new(square(), STRETCH, { p => (1.0 - p.y) * 5.0 })
     let d = c.drape(one_bone(), still(20))
     assert d.frames.len() == 20
     for i in 0..121 {
@@ -40,12 +40,12 @@ test "cloth stays within its slack and off the body" {
 }
 
 test "cloth held tight does not move" {
-    let d = Cloth.new(square(), { _ => 0.0 }).drape(one_bone(), still(5))
+    let d = Cloth.new(square(), STRETCH, { _ => 0.0 }).drape(one_bone(), still(5))
     for i in 0..121 { assert d.frames[4][i].sub(d.mesh.points[i]).size() < 0.0005 }
 }
 
 test "cloth settles when she is still" {
-    assert Cloth.new(square(), { p => (1.0 - p.y) * 5.0 }).drape(one_bone(), still(40)).gap() < 0.0005
+    assert Cloth.new(square(), STRETCH, { p => (1.0 - p.y) * 5.0 }).drape(one_bone(), still(40)).gap() < 0.0005
 }
 
 test "she blinks fully, briefly, and not at the loop" {
@@ -65,7 +65,7 @@ test "she blinks fully, briefly, and not at the loop" {
 test "a garment follows its cage" {
     let b = one_bone()
     let poses = still(20)
-    let cage = Cloth.new(square(), { p => (1.0 - p.y) * 5.0 }).drape(b, poses)
+    let cage = Cloth.new(square(), STRETCH, { p => (1.0 - p.y) * 5.0 }).drape(b, poses)
     let worn = cage.dress(square().smooth(), b, poses)
     assert worn.frames.len() == 20 && worn.mesh.points.len() > cage.mesh.points.len()
     // It moves about as far as the cage, and never further.
@@ -83,7 +83,7 @@ test "the clip's last frame leads into its first" {
         let w = 2.0 * std.f64.PI * f.to_f64() / 80.0
         poses.push(Pose { turns: [Rot.identity()], at: [v3(0.05 * std.f64.sin(w), 0.0, 0.0)] })
     }
-    assert Cloth.new(square(), { p => (1.0 - p.y) * 5.0 }).drape(b, poses).gap() < 0.006
+    assert Cloth.new(square(), STRETCH, { p => (1.0 - p.y) * 5.0 }).drape(b, poses).gap() < 0.006
 }
 
 test "the clothes are held at their edges and loose where they fold" {
@@ -96,7 +96,7 @@ test "the clothes are held at their edges and loose where they fold" {
 }
 
 test "edges get thickness and the file has the length the film expects" {
-    let d = Cloth.new(square(), { _ => 0.0 }).drape(one_bone(), still(2))
+    let d = Cloth.new(square(), STRETCH, { _ => 0.0 }).drape(one_bone(), still(2))
     let bytes = d.encode()
     let n = std.bytes.load_u32_le(bytes.view_of(), 0).to_u64()
     let corners = std.bytes.load_u32_le(bytes.view_of(), 4).to_u64()

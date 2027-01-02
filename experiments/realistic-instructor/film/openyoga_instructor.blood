@@ -234,7 +234,7 @@ pub struct Room {
     priv skin_map: bloodshot.Map3D, priv eye_map: bloodshot.Map3D
     priv mat: bloodshot.MeshId, priv card: bloodshot.MeshId
     priv floor: bloodshot.MeshId, priv floor_map: bloodshot.Map3D, priv walls: bloodshot.MeshId, priv trim: bloodshot.MeshId
-    priv hem: bloodshot.Map3D
+    priv hem: bloodshot.Map3D, priv relief: bloodshot.Map3D, priv shine: bloodshot.Map3D, priv hair_map: bloodshot.Map3D
     priv pot: bloodshot.MeshId, priv soil: bloodshot.MeshId, priv stems: bloodshot.MeshId, priv leaves: bloodshot.MeshId
     priv close: bool
 }
@@ -254,20 +254,21 @@ impl bloodshot.Painter for Room {
             stage.scene3d.begin(cam, bloodshot.Trace3D {
                 // The camera is still, so the same samples every frame stop the room from shimmering.
                 sample_key: .Some(1),
-                spp: 48u32, bounces: 6u32, denoise_passes: 3u32, coverage_filter: 0.6
+                // Spend most samples on her hair, eyes, and edges. Plain walls need few.
+                spp: 64u32, min_spp: 8u32, adaptive_error: 0.02, bounces: 4u32, denoise_passes: 3u32, coverage_filter: 0.6
                 environment: v(0.10, 0.11, 0.12), zenith: v(0.13, 0.14, 0.16), exposure: 1.3
             })
             let white = v(1.0, 1.0, 1.0)
-            show(mut stage, r.body, t, bloodshot.Material3D { albedo: white, albedo_map: r.skin_map, roughness: 0.46, base_ior: 1.4, subsurface_radius: v(0.0024, 0.0010, 0.0006) })
+            show(mut stage, r.body, t, bloodshot.Material3D { albedo: white, albedo_map: r.skin_map, normal_map: r.relief, normal_strength: 2.0, roughness_map: r.shine, roughness: 1.0, base_ior: 1.4, subsurface_radius: v(0.0016, 0.0007, 0.0004) })
             stage.scene3d.dynamic_instance(r.top.mesh, r.top.drape, t, bloodshot.Transform3D {}, bloodshot.Material3D { albedo: bloodshot.V3.srgb(201u8, 98u8, 72u8), albedo_map: r.hem, roughness: 0.88, base_ior: 1.35, fuzz_weight: 0.22, fuzz_roughness: 0.55, fuzz_color: v(0.95, 0.72, 0.62) })
             stage.scene3d.dynamic_instance(r.legs.mesh, r.legs.drape, t, bloodshot.Transform3D {}, bloodshot.Material3D { albedo: bloodshot.V3.srgb(36u8, 74u8, 80u8), albedo_map: r.hem, roughness: 0.70, base_ior: 1.4, fuzz_weight: 0.12, fuzz_roughness: 0.45, fuzz_color: v(0.60, 0.78, 0.80) })
             show(mut stage, r.eyes, t, bloodshot.Material3D { albedo: white, albedo_map: r.eye_map, roughness: 0.08 })
             let j = r.motion.head
             let bind = v(m[j*3], m[j*3+1], m[j*3+2])
             let pose = bloodshot.Transform3D { x: v(m[h], m[h+3], m[h+6]), y: v(m[h+1], m[h+4], m[h+7]), z: v(m[h+2], m[h+5], m[h+8]), origin: head.sub(row(m, h, bind)) }
-            stage.scene3d.instance(r.hair, pose, bloodshot.Material3D { albedo: v(0.050, 0.025, 0.015), roughness: 0.36, anisotropy: 0.6, base_ior: 1.3 })
+            stage.scene3d.instance(r.hair, pose, bloodshot.Material3D { albedo: v(0.108, 0.058, 0.037), albedo_map: r.hair_map, roughness: 0.40, anisotropy: 0.6, base_ior: 1.3 })
             stage.scene3d.instance(r.brows, pose, bloodshot.Material3D { albedo: v(0.065, 0.038, 0.026), roughness: 0.6 })
-            show(mut stage, r.lashes, t, bloodshot.Material3D { albedo: v(0.02, 0.014, 0.012), roughness: 0.6 })
+            show(mut stage, r.lashes, t, bloodshot.Material3D { albedo: v(0.014, 0.010, 0.009), roughness: 0.7, specular_weight: 0.3 })
             stage.scene3d.instance(r.mat, bloodshot.Transform3D.at(v(0.0, -0.004, 0.0)), bloodshot.Material3D { albedo: bloodshot.V3.srgb(126u8, 142u8, 118u8), roughness: 0.9 })
             let here = bloodshot.Transform3D {}
             stage.scene3d.instance(r.floor, bloodshot.Transform3D.at(v(0.0, -0.009, 0.0)), bloodshot.Material3D { albedo: white, albedo_map: r.floor_map, roughness: 0.42 })
@@ -282,7 +283,7 @@ impl bloodshot.Painter for Room {
             let chest = v(0.0, 1.0, 0.0)
             // Soft daylight from the window side, a weak fill, and low sun.
             stage.scene3d.push_area_light(r.card, bloodshot.AreaLight { position: v(-2.9, 2.3, 2.3), target: chest, up, width: 2.4, height: 2.4, flux: v(74.0, 72.0, 70.0), cast_shadow: false })
-            stage.scene3d.push_area_light(r.card, bloodshot.AreaLight { position: v(3.2, 1.8, 2.4), target: chest, up, width: 2.4, height: 2.4, flux: v(6.0, 6.4, 7.2), cast_shadow: false })
+            stage.scene3d.push_area_light(r.card, bloodshot.AreaLight { position: v(3.2, 1.8, 2.4), target: chest, up, width: 2.4, height: 2.4, flux: v(9.0, 9.5, 10.6), cast_shadow: false })
             stage.scene3d.directional(r.card, v(0.80, -0.36, -0.30).unit(), 0.5, v(7.5, 6.2, 4.6))
             stage.set_cinema_grade(bloodshot.gpu.CinemaGrade { log_contrast: 1.14, bloom_threshold: 1.4, bloom_intensity: 0.04, star_intensity: 0.0, vignette: 0.14, grain: 0.006 })
         }
@@ -306,7 +307,7 @@ priv fn film(close: bool) -> bloodshot.Scene<Room> needs { std.sys.Fs } fails { 
         mat: g.add(bloodshot.Mesh3D.slab(v(1.95, 0.008, 0.68), 0.003))
         card: g.add(bloodshot.Mesh3D.panel())
         floor: g.add(floor()), floor_map: g.encoded_image(load("floor.png")?)?, walls: g.add(walls()), trim: g.add(trim())
-        hem: g.encoded_image(load("hem.png")?)?
+        hem: g.encoded_image(load("hem.png")?)?, relief: g.encoded_image(load("skin_relief.png")?)?, shine: g.encoded_image(load("skin_shine.png")?)?, hair_map: g.encoded_image(load("hair.png")?)?
         pot: g.add(pot()), soil: g.add(bloodshot.Mesh3D.disc(0.15, 48)), stems: g.add(move plant.0), leaves: g.add(move plant.1)
         close
     }

@@ -149,7 +149,26 @@ These changed the picture more than any detail on the person:
   and made brown hair look blonde. Ordinary shading with a low `base_ior` looked
   better.
 
-Still to improve: closer views of the hair. A yoga teacher has not reviewed the
+### Making close-ups hold up
+
+- **Draw the hairline in the right place first.** Ours sat too far back at the
+  temples, with no sideburns, and looked wrong however good the strands were. Add
+  short, fine hairs along the edge, and keep hair off the ears.
+- **Light hair as one surface.** Leaning each strand's normal towards the shape of
+  the head removed most of the sparkle. Give each strand its own shade.
+- **Give skin relief, not just colour.** `skin.blood` bakes pores, creases, and lip
+  lines into a normal map, and how shiny each area is into a second map. The
+  slopes are worked out on her body, so no seams show.
+- **Press the lips together.** A gap of under a millimetre shows as a black slit.
+- **Shade the top of the eyeball** and keep irises dull. Bright, orange eyes look
+  fake.
+- **Match fabric to garment.** The top needs to fold easily. The leggings went
+  lumpy with the same settings.
+- **Put samples where the noise is.** Hair, eyes, and skin edges need about 64
+  samples per pixel, but walls do not. With `adaptive_error: 0.02`, a still took 42
+  seconds instead of 73 and looked nearly the same.
+
+Still to improve: hair in shade, and the face close up. A yoga teacher has not reviewed the
 movement. Questions for them are in [the review sheet](../reviews/warrior-2.md).
 
 MakeHuman data with Bloodshot is the leading option, but no production tool has been

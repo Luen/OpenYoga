@@ -61,10 +61,12 @@ pub fn eye_image() -> image.Image {
             let fibre = fibres[k % 180] + (fibres[(k + 1) % 180] - fibres[k % 180]) * (turn - k.to_f64())
             let r = angle / IRIS
             // Warm amber near the pupil, dark brown towards the edge.
-            let iris = v3(0.44, 0.25, 0.12).lerp(v3(0.25, 0.13, 0.065), step(0.40, 0.95, r)).mul(0.72 + 0.50 * fibre)
-            let white = v3(0.87, 0.83, 0.80).lerp(v3(0.80, 0.62, 0.57), step(1.6, 3.6, r))
+            let iris = v3(0.37, 0.235, 0.140).lerp(v3(0.215, 0.130, 0.080), step(0.40, 0.90, r)).mul(0.62 + 0.66 * fibre)
+            let white = v3(0.80, 0.765, 0.735).lerp(v3(0.72, 0.53, 0.48), step(1.3, 2.9, r))
             let c = v3(0.012, 0.010, 0.010).lerp(iris, step(0.36, 0.42, r))
             c = c.mul(1.0 - 0.60 * step(0.82, 1.0, r)).lerp(white, step(0.96, 1.08, r))
+            // The upper lid and lashes shade the top of the eye.
+            c = c.mul(1.0 - 0.50 * step(0.06, 0.36, -dy * std.f64.PI))
             for value in [c.x, c.y, c.z] { pixels.push(std.f64.round(std.f64.clamp(value, 0.0, 1.0) * 255.0).to_u8()) }
             pixels.push(255u8)
         }

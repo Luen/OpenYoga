@@ -38,8 +38,43 @@ test "colour spreads past an edge and fills the rest" {
     let image: Vec<u8> = Vec.filled(8 * 8 * 4, 0u8)
     for c in 0..3 { image[(4 * 8 + 4) * 4 + c] = 9 }
     image[(4 * 8 + 4) * 4 + 3] = 255
-    spread(mut image, 8, 1)
+    spread(mut image, 8, 1, BASE)
     assert image[(4 * 8 + 5) * 4] == 9
     assert image[0] == byte(BASE.x)
     for i in 0..64 { assert image[i * 4 + 3] == 255 }
+}
+
+test "pressing the lips moves only the mouth, and only a little" {
+    let m = face_marks()
+    // The lower lip's top faces up, and the chin faces forwards.
+    let lip: Vec<V3> = [v3(-0.002, 1.603, 0.158), v3(0.002, 1.603, 0.158), v3(0.0, 1.603, 0.154)]
+    let chin: Vec<V3> = [v3(-0.002, 1.570, 0.158), v3(0.002, 1.570, 0.158), v3(0.0, 1.570, 0.154)]
+    let skin = Mesh { bones: 0 }
+    for p in lip { skin.points.push(p) }
+    for p in chin { skin.points.push(p) }
+    for i in [0u64, 3u64] {
+        let at: [u64; 4] = [i, i + 1, i + 2, 0]
+        skin.faces.push(Face { corners: 3, at, uv: at })
+    }
+    press_lips(mut skin, m)
+    for i in 0..3 {
+        assert skin.points[i].y > lip[i].y && skin.points[i].y < lip[i].y + 0.001
+        assert skin.points[i + 3].y == chin[i].y
+    }
+}
+
+test "skin has relief, and pores are pits" {
+    let k = Paint { noise: noise.Noise { seed: 41u32 }, marks: face_marks(), nails: [], moles: [] }
+    let low: f64 = 1.0
+    let high: f64 = -1.0
+    let deeper: f64 = 0.0
+    for i in 0..400 {
+        let p = v3(0.02 + i.to_f64() * 0.0001, 1.64, 0.15)
+        let plain = k.height(p, Zone {}, 0.0)
+        low = std.f64.min(low, plain)
+        high = std.f64.max(high, plain)
+        deeper += plain - k.height(p, Zone { pore: 1.0 }, 0.0)
+    }
+    assert high - low > 0.00002 && high - low < 0.0004
+    assert deeper > 0.0
 }
