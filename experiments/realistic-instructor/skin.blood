@@ -7,6 +7,8 @@ namespace instructor
 /// Skin colour before any variation, as sRGB from 0 to 1.
 const BASE: V3 = V3 { x: 0.800, y: 0.632, z: 0.535 }
 const LIPS: V3 = V3 { x: 0.690, y: 0.415, z: 0.385 }
+/// How far apart the surface's height is compared, in metres.
+const STEP: f64 = 0.00018
 const NAILS: V3 = V3 { x: 0.835, y: 0.655, z: 0.590 }
 
 /// How the skin varies around one point. Each is about 0 to 1.
@@ -42,6 +44,9 @@ priv fn spots(b: Body) -> Vec<Spot> fails { BadAsset } {
     let m = b.marks
     let out: Vec<Spot> = [
         Spot { at: m.nose, size: 0.013, flush: 0.42, freckle: 0.7, pore: 1.0 }
+        // Little light reaches inside the nostrils.
+        Spot { at: m.nose.add(v3(0.0105, -0.0035, -0.0115)), size: 0.0036, flush: 0.9, tan: 2.3 }
+        Spot { at: m.nose.add(v3(-0.0105, -0.0035, -0.0115)), size: 0.0036, flush: 0.9, tan: 2.3 }
         Spot { at: m.nose.add(v3(0.0, 0.022, -0.008)), size: 0.016, freckle: 0.9, pore: 0.6 }
         Spot { at: m.lip_bottom.sub(v3(0.0, 0.022, 0.0)), size: 0.014, flush: 0.18, pore: 0.4 }
         Spot { at: m.nose.add(v3(0.0, 0.075, -0.02)), size: 0.040, tan: 0.12, pore: 0.4, freckle: 0.2 }
@@ -58,7 +63,7 @@ priv fn spots(b: Body) -> Vec<Spot> fails { BadAsset } {
         out.push(Spot { at: put.ear, size: 0.022, flush: 0.40 })
         // Thin skin around the eyes is a little darker and redder.
         out.push(Spot { at: eye.add(v3(-0.002 * x, -0.010, 0.014)), size: 0.010, flush: 0.18, tan: 0.24 })
-        out.push(Spot { at: eye.add(v3(0.0, 0.007, 0.014)), size: 0.010, flush: 0.20, tan: 0.20 })
+        out.push(Spot { at: eye.add(v3(0.0, 0.007, 0.014)), size: 0.010, flush: 0.06, tan: 0.16 })
     }
     for tag in ["L", "R"] {
         let elbow = b.head_of("lowerarm01.$tag")?
@@ -154,7 +159,21 @@ pub fn lip_cover(m: Marks, p: V3) -> f64 {
     soft_step(-0.0005, 0.0009, std.f64.min(top - p.y, p.y - bottom))
 }
 
-priv struct Paint {
+/// Press the lips together, so no dark gap shows between them.
+pub fn press_lips(mut skin: Mesh, m: Marks) {
+    let normals = skin.normals()
+    for i in 0..skin.points.len() {
+        let p = skin.points[i]
+        let u = p.x / m.mouth_corner.x
+        if std.f64.abs(u) > 1.15 || p.z < m.mouth_corner.z - 0.014 { continue }
+        let gap = (p.y - m.lip_middle.y - (m.mouth_corner.y - m.lip_middle.y) * u * u) / 0.0026
+        if std.f64.abs(gap) > 3.0 { continue }
+        // The lower lip's top faces up, and the upper lip's underside faces down.
+        skin.points[i] = p.add(v3(0.0, 0.0007 * normals[i].y * std.f64.exp(-gap * gap), 0.0))
+    }
+}
+
+pub struct Paint {
     noise: noise.Noise
     marks: Marks
     nails: Vec<Nail>
@@ -180,19 +199,19 @@ priv fn Paint.colour(k: Paint, p: V3, zone: Zone, near_nail: Option<u64>) -> V3 
 
     // Fine grain, then pores on the face.
     let grain = 1.0 + 0.020 * k.wave(p, 0.0011, 71.0) + 0.014 * k.wave(p, 0.0005, 83.0)
-    if zone.pore > 0.05 { grain -= 0.13 * std.f64.min(zone.pore, 1.0) * (1.0 - soft_step(0.10, 0.34, k.dots(p, 0.0013, 5.0))) }
+    if zone.pore > 0.05 { grain -= 0.17 * std.f64.min(zone.pore, 1.0) * (1.0 - soft_step(0.10, 0.34, k.dots(p, 0.0013, 5.0))) }
     c = c.mul(grain)
 
     // Freckles come in patches and vary in size.
     if zone.freckle > 0.05 {
         let patch = std.f64.max(0.0, k.wave(p, 0.011, 101.0) + 0.25)
-        let radius = 0.24 * std.f64.min(zone.freckle, 1.0) * patch
-        let mark = 1.0 - soft_step(radius * 0.45, radius + 0.02, k.dots(p, 0.0046, 13.0))
-        c = v3(c.x * (1.0 - 0.13 * mark), c.y * (1.0 - 0.21 * mark), c.z * (1.0 - 0.27 * mark))
+        let radius = 0.34 * std.f64.min(zone.freckle, 1.0) * patch
+        let mark = 1.0 - soft_step(radius * 0.45, radius + 0.02, k.dots(p, 0.0031, 13.0))
+        c = v3(c.x * (1.0 - 0.11 * mark), c.y * (1.0 - 0.19 * mark), c.z * (1.0 - 0.25 * mark))
     }
     for (at, size) in k.moles {
         let far = p.sub(at).size() / size
-        if far < 1.3 { c = c.lerp(v3(0.36, 0.22, 0.16), 0.85 * (1.0 - soft_step(0.55, 1.2, far + 0.12 * k.wave(p, 0.0007, 7.0)))) }
+        if far < 1.7 { c = c.lerp(v3(0.44, 0.28, 0.21), 0.72 * (1.0 - soft_step(0.35, 1.3, far + 0.28 * k.wave(p, 0.0009, 7.0)))) }
     }
 
     if on_face {
@@ -202,12 +221,12 @@ priv fn Paint.colour(k: Paint, p: V3, zone: Zone, near_nail: Option<u64>) -> V3 
             let line = k.noise.simplex3((p.x / 0.0007).to_f32(), (p.y / 0.0060).to_f32(), 2.0).value.to_f64()
             let shade = 1.0 + 0.045 * line + 0.05 * k.wave(p, 0.004, 23.0)
             let gap = std.f64.abs(p.y - k.marks.lip_middle.y - (k.marks.mouth_corner.y - k.marks.lip_middle.y) * soft_step(0.0, 1.0, std.f64.abs(p.x) / k.marks.mouth_corner.x))
-            shade -= 0.22 * (1.0 - soft_step(0.0, 0.0022, gap))
+            shade -= 0.14 * (1.0 - soft_step(0.0, 0.0022, gap))
             // Colour fades towards the corners.
             let fade = 1.0 - 0.55 * soft_step(0.60, 1.0, std.f64.abs(p.x) / k.marks.mouth_corner.x)
             c = c.lerp(LIPS.mul(shade), 0.74 * lip * fade)
         }
-        c = c.lerp(v3(0.33, 0.20, 0.16), 0.62 * std.f64.clamp(zone.lid, 0.0, 1.0))
+        c = c.lerp(v3(0.20, 0.12, 0.10), 0.80 * std.f64.clamp(zone.lid, 0.0, 1.0))
     }
     if near_nail is .Some(i) {
         let (cover, along) = k.nails[i].place(p)
@@ -224,6 +243,27 @@ priv fn Paint.colour(k: Paint, p: V3, zone: Zone, near_nail: Option<u64>) -> V3 
     c
 }
 
+/// Height of the skin's surface in metres: fine creases, pores, and lip lines.
+pub fn Paint.height(k: Paint, p: V3, zone: Zone, lip: f64) -> f64 {
+    let crease = k.noise.worley3((p.x / 0.0015).to_f32(), (p.y / 0.0013).to_f32(), (p.z / 0.0015).to_f32())
+    let groove = 1.0 - soft_step(0.0, 0.30, (crease.f2.value - crease.f1.value).to_f64())
+    let h = 0.000045 * k.wave(p, 0.0038, 61.0) + 0.000017 * k.wave(p, 0.0012, 67.0) - 0.000030 * groove
+    if zone.pore > 0.05 {
+        h -= 0.000110 * std.f64.min(zone.pore, 1.0) * (1.0 - soft_step(0.08, 0.38, k.dots(p, 0.0013, 5.0)))
+    }
+    if lip > 0.0 {
+        let line = k.noise.simplex3((p.x / 0.0009).to_f32(), (p.y / 0.0070).to_f32(), 2.0).value.to_f64()
+        h = h * (1.0 - lip) + lip * (0.000060 * line + 0.000012 * k.wave(p, 0.0016, 67.0))
+    }
+    h
+}
+
+/// How rough the surface is, from 0 to 1. Lips, nose, and forehead catch more light.
+priv fn Paint.rough(k: Paint, p: V3, zone: Zone, lip: f64) -> f64 {
+    let dry = 0.52 - 0.15 * std.f64.min(zone.pore, 1.0) + 0.06 * k.wave(p, 0.009, 19.0) + 0.05 * k.wave(p, 0.0021, 29.0)
+    dry + (0.34 - dry) * lip
+}
+
 /// A slightly larger outline, for the shaded fold around a nail.
 priv fn Nail.around(n: Nail, p: V3) -> (f64, f64) {
     let q = p.sub(n.root)
@@ -233,8 +273,17 @@ priv fn Nail.around(n: Nail, p: V3) -> (f64, f64) {
     (1.0 - soft_step(0.90, 1.0, std.f64.sqrt(std.f64.sqrt(x * x * x * x + y * y * y * y))), 0.0)
 }
 
-/// Paint `skin`, a smoothed part of the body, as a square RGBA image.
-pub fn skin_image(b: Body, skin: Mesh, pixels: u64) -> image.Image fails { BadAsset } {
+/// Her skin as three square images that share one layout.
+pub struct SkinMaps {
+    pub colour: image.Image
+    /// Small slopes of the surface, as a tangent-space normal map.
+    pub relief: image.Image
+    /// Red is roughness. Green marks where light scatters under the surface.
+    pub shine: image.Image
+}
+
+/// Paint `skin`, a smoothed part of the body.
+pub fn skin_maps(b: Body, skin: Mesh, pixels: u64) -> SkinMaps fails { BadAsset } {
     let places = spots(b)?
     let nail_list = nails(b)?
     let normals = skin.normals()
@@ -250,9 +299,14 @@ pub fn skin_image(b: Body, skin: Mesh, pixels: u64) -> image.Image fails { BadAs
     }
 
     let lids: Vec<V3> = []
+    let uppers: Vec<V3> = []
     for i in 0..b.lash_lines.len() {
         let line = lid_edge(b.lash_lines[i], b.eyes[i / 2].0).map { k => b.lash_lines[i][k] }
-        for k in 1..line.len() { for t in 0..6 { lids.push(line[k - 1].lerp(line[k], t.to_f64() / 5.0)) } }
+        for k in 1..line.len() { for t in 0..6 {
+            let q = line[k - 1].lerp(line[k], t.to_f64() / 5.0)
+            lids.push(q)
+            if i % 2 == 1 { uppers.push(q) }
+        } }
     }
     let zones: Vec<Zone> = Vec.with_capacity(skin.points.len())
     for i in 0..skin.points.len() {
@@ -278,7 +332,16 @@ pub fn skin_image(b: Body, skin: Mesh, pixels: u64) -> image.Image fails { BadAs
         if p.y > b.eyes[0].0.y - 0.03 {
             let gap: f64 = 1.0
             for q in lids { gap = std.f64.min(gap, p.sub(q).size()) }
-            z.lid = 1.0 - soft_step(0.0010, 0.0030, gap)
+            // The upper lid folds a few millimetres above the lashes.
+            let fold: f64 = 1.0
+            let under = p
+            for q in uppers { if p.sub(q).size() < fold { fold = p.sub(q).size(); under = q } }
+            if p.y > under.y {
+                let crease = std.f64.exp(-(fold - 0.0060) * (fold - 0.0060) / 0.0000014)
+                z.tan += 0.40 * crease
+                z.flush += 0.12 * crease
+            }
+            z.lid = 1.0 - soft_step(0.0008, 0.0024, gap)
         }
         zones.push(z)
     }
@@ -294,6 +357,8 @@ pub fn skin_image(b: Body, skin: Mesh, pixels: u64) -> image.Image fails { BadAs
     let paint = Paint { noise: noise.Noise { seed: 41u32 }, marks: b.marks, nails: move nail_list, moles: move moles }
 
     let out: Vec<u8> = Vec.filled(pixels * pixels * 4, 0u8)
+    let relief: Vec<u8> = Vec.filled(pixels * pixels * 4, 0u8)
+    let shine: Vec<u8> = Vec.filled(pixels * pixels * 4, 0u8)
     let size = pixels.to_f64()
     for f in skin.faces {
         let nail: Option<u64> = .None
@@ -316,6 +381,12 @@ pub fn skin_image(b: Body, skin: Mesh, pixels: u64) -> image.Image fails { BadAs
             let a = f.at[ids[0]]
             let b2 = f.at[ids[1]]
             let c2 = f.at[ids[2]]
+            // Directions on her body in which the image's U and V grow.
+            let ab = skin.points[b2].sub(skin.points[a])
+            let ac = skin.points[c2].sub(skin.points[a])
+            let turn = if area > 0.0 { 1.0 } else { -1.0 }
+            let along_u = ab.mul(y[2] - y[0]).sub(ac.mul(y[1] - y[0])).mul(turn)
+            let along_v = ab.mul(x[2] - x[0]).sub(ac.mul(x[1] - x[0])).mul(turn)
             for py in low_y..=high_y {
                 for px in low_x..=high_x {
                     let fx = px.to_f64()
@@ -327,18 +398,41 @@ pub fn skin_image(b: Body, skin: Mesh, pixels: u64) -> image.Image fails { BadAs
                     let o = (py * pixels + px) * 4
                     if out[o + 3] == 255 { continue }
                     let p = skin.points[a].mul(u).add(skin.points[b2].mul(v)).add(skin.points[c2].mul(w))
-                    let c = paint.colour(p, Zone.mix(zones[a], zones[b2], zones[c2], u, v, w), nail)
+                    let zone = Zone.mix(zones[a], zones[b2], zones[c2], u, v, w)
+                    let c = paint.colour(p, zone, nail)
                     out[o] = byte(c.x)
                     out[o + 1] = byte(c.y)
                     out[o + 2] = byte(c.z)
                     out[o + 3] = 255
+
+                    let lip = if p.y > b.marks.lip_bottom.y - 0.05 { lip_cover(b.marks, p) } else { 0.0 }
+                    let plate = if nail is .Some(i) { paint.nails[i].place(p).0 } else { 0.0 }
+                    let n = normals[a].mul(u).add(normals[b2].mul(v)).add(normals[c2].mul(w)).unit()
+                    let side = along_u.sub(n.mul(along_u.dot(n))).unit()
+                    let up = n.cross(side)
+                    if up.dot(along_v) < 0.0 { up = up.mul(-1.0) }
+                    let here = paint.height(p, zone, lip)
+                    let skinny = (1.0 - plate) / STEP
+                    let tilt = v3(
+                        (here - paint.height(p.add(side.mul(STEP)), zone, lip)) * skinny
+                        (here - paint.height(p.add(up.mul(STEP)), zone, lip)) * skinny, 1.0).unit()
+                    relief[o] = byte(tilt.x * 0.5 + 0.5)
+                    relief[o + 1] = byte(tilt.y * 0.5 + 0.5)
+                    relief[o + 2] = byte(tilt.z * 0.5 + 0.5)
+                    relief[o + 3] = 255
+                    shine[o] = byte(paint.rough(p, zone, lip) * (1.0 - plate) + 0.30 * plate)
+                    shine[o + 1] = 255
+                    shine[o + 3] = 255
                 }
             }
         }
     }
-    spread(mut out, pixels, 6)
-    image.Image { w: pixels.to_u32(), h: pixels.to_u32(), pixels: move out }
+    spread(mut out, pixels, 6, BASE)
+    spread(mut relief, pixels, 6, v3(0.5, 0.5, 1.0))
+    spread(mut shine, pixels, 6, v3(0.55, 1.0, 0.0))
+    SkinMaps { colour: as_image(pixels, move out), relief: as_image(pixels, move relief), shine: as_image(pixels, move shine) }
 }
+priv fn as_image(pixels: u64, move data: Vec<u8>) -> image.Image { image.Image { w: pixels.to_u32(), h: pixels.to_u32(), pixels: move data } }
 
 priv fn near(k: Paint, n: u64, old: Option<u64>, p: V3) -> Option<u64> {
     if old is .Some(o) {
@@ -346,11 +440,11 @@ priv fn near(k: Paint, n: u64, old: Option<u64>, p: V3) -> Option<u64> {
     }
     .Some(n)
 }
-priv fn byte(x: f64) -> u8 { std.f64.round(std.f64.clamp(x, 0.0, 1.0) * 255.0).to_u8() }
+pub fn byte(x: f64) -> u8 { std.f64.round(std.f64.clamp(x, 0.0, 1.0) * 255.0).to_u8() }
 
 /// Carry colour a few pixels past each edge so seams never show the gap, then
-/// fill what is left with the base colour.
-priv fn spread(mut out: Vec<u8>, pixels: u64, steps: u64) {
+/// fill what is left with one value.
+priv fn spread(mut out: Vec<u8>, pixels: u64, steps: u64, rest: V3) {
     for _ in 0..steps {
         let grown: Vec<(u64, u64)> = []
         for y in 0..pixels {
@@ -368,9 +462,9 @@ priv fn spread(mut out: Vec<u8>, pixels: u64, steps: u64) {
     for i in 0..(pixels * pixels) {
         let o = i * 4
         if out[o + 3] != 0 { continue }
-        out[o] = byte(BASE.x)
-        out[o + 1] = byte(BASE.y)
-        out[o + 2] = byte(BASE.z)
+        out[o] = byte(rest.x)
+        out[o + 1] = byte(rest.y)
+        out[o + 2] = byte(rest.z)
         out[o + 3] = 255
     }
 }

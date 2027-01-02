@@ -30,16 +30,25 @@ pub fn Scalp.of(b: Body) -> Scalp fails { BadAsset } {
 pub fn Scalp.inside(s: Scalp, p: V3) -> f64 {
     let q = p.sub(s.centre)
     // High on the forehead and low at the nape, then curving down to the ear.
-    let forehead = (q.y - 0.052) * 0.80 - (q.z - 0.058) * 0.60
-    let temple = -(q.z + 0.034 - 1.35 * std.f64.max(q.y, 0.0)) * 0.62
-    std.f64.min(forehead, temple)
+    // It is round, so it sits highest in the middle.
+    let forehead = (q.y - 0.059 + std.f64.min(0.007, 4.5 * q.x * q.x)) * 0.80 - (q.z - 0.058) * 0.60
+    // The temple slopes down to a short sideburn in front of the ear.
+    let temple = (1.15 * std.f64.max(q.y, 0.0) - 0.006 - q.z + 0.5 * std.f64.min(q.y, 0.0)) * 0.66
+    let sideburn = q.y + 0.020 + 4.0 * std.f64.max(0.0, -0.036 - q.z)
+    std.f64.min(std.f64.min(forehead, temple), std.f64.min(sideburn, -7.0 * s.ear(p)))
+}
+
+/// Positive on the ear, where no hair grows.
+pub fn Scalp.ear(s: Scalp, p: V3) -> f64 {
+    let q = p.sub(s.centre)
+    std.f64.min(std.f64.min(std.f64.abs(q.x) - 0.064, -0.011 - q.y), std.f64.min(q.z + 0.064, -0.029 - q.z))
 }
 
 /// Darken the skin beneath the hair so no scalp shows through.
 pub fn Scalp.paint(s: Scalp, m: Mesh, head: u64) -> Vec<V3> {
     let out: Vec<V3> = []
     for i in 0..m.points.len() {
-        let cover = if m.weight(i, head) > 0.5 { std.f64.clamp((s.inside(m.points[i]) - 0.001) / 0.024, 0.0, 1.0) } else { 0.0 }
+        let cover = if m.weight(i, head) > 0.5 { std.f64.clamp((s.inside(m.points[i]) - 0.003) / 0.024, 0.0, 1.0) } else { 0.0 }
         out.push(v3(1.0 - cover * 0.84, 1.0 - cover * 0.90, 1.0 - cover * 0.93))
     }
     out
@@ -82,7 +91,10 @@ pub fn Strands.encode(s: Strands) -> std.bytes.Bytes {
 
 /// Add one tube along `path`. `sides` points across it at each step, and
 /// `thick` maps 0 (root) to 1 (tip) to a radius in metres.
-priv fn Strands.add(mut s: Strands, path: Vec<V3>, sides: Vec<V3>, thick: f64 -> f64) {
+/// Hair catches light as one surface more than as single threads, so normals
+/// lean away from `middle` when there is one. That also removes sparkle.
+/// `tone` from 0 to 1 picks the strand's own shade in `hair_image`.
+priv fn Strands.add(mut s: Strands, path: Vec<V3>, sides: Vec<V3>, tone: f64, middle: Option<V3>, thick: f64 -> f64) {
     let base = (s.corners.len() / 32).to_u32()
     let last = path.len() - 1
     for k in 0..path.len() {
@@ -93,8 +105,8 @@ priv fn Strands.add(mut s: Strands, path: Vec<V3>, sides: Vec<V3>, thick: f64 ->
             let (sn, cs) = std.f64.sin_cos(c.to_f64() * 2.0 * std.f64.PI / 3.0)
             let normal = sides[k].mul(cs).add(up.mul(sn))
             put_v3(mut s.corners, path[k].add(normal.mul(thick(t))))
-            put_v3(mut s.corners, normal)
-            put(mut s.corners, c.to_f64() / 3.0)
+            put_v3(mut s.corners, if middle is .Some(m) { normal.lerp(path[k].sub(m).unit(), 0.50).unit() } else { normal })
+            put(mut s.corners, tone + c.to_f64() * 0.0005)
             put(mut s.corners, t)
         }
     }
@@ -127,7 +139,7 @@ priv fn grow(mut s: Strands, mut rng: std.rand.Rng, path: Vec<V3>, centre: V3, s
         let wave_a = rng.normal() * 0.00035
         let wave_b = rng.normal() * 0.00035
         let phase = rng.unit() * 6.28
-        let radius = 0.000046 * rng.range_f64(0.8, 1.25)
+        let radius = 0.000062 * rng.range_f64(0.8, 1.25)
         let strand: Vec<V3> = []
         for k in 0..path.len() {
             let t = length[k] / total
@@ -135,8 +147,53 @@ priv fn grow(mut s: Strands, mut rng: std.rand.Rng, path: Vec<V3>, centre: V3, s
             let near = offset * (1.0 - 0.35 * t)
             strand.push(path[k].add(across[k].mul(cs * near + wave_a * wave)).add(up[k].mul(sn * near * 0.45 + wave_b * 0.5 * wave)))
         }
-        s.add(strand, across, { t => if t > 0.95 { radius * 0.5 } else { radius } })
+        s.add(strand, across, rng.unit() * 0.99, .Some(centre), { t => if t > 0.95 { radius * 0.5 } else { radius } })
     }
+}
+
+/// Grow `strands` short, fine hairs from one place, lying roughly along `lean`.
+priv fn short(mut s: Strands, mut rng: std.rand.Rng, skull: Skull, centre: V3, way: V3, lean: V3, strands: u64) {
+    for _ in 0..strands {
+        let start = way.add(v3(rng.normal(), rng.normal(), rng.normal()).mul(0.009)).unit()
+        let drift = lean.add(v3(rng.normal(), rng.normal(), rng.normal()).mul(0.28))
+        let along = drift.sub(start.mul(drift.dot(start))).unit()
+        let long = rng.range_f64(0.06, 0.17)
+        let rise = rng.range_f64(0.0003, 0.0016)
+        let path: Vec<V3> = []
+        let sides: Vec<V3> = []
+        for k in 0..6 {
+            let t = k.to_f64() / 5.0
+            let aim = start.add(along.mul(long * t)).unit()
+            path.push(centre.add(aim.mul(skull.radius(aim) + 0.0002 + rise * std.f64.sin(2.4 * t))))
+            sides.push(along.cross(aim).unit())
+        }
+        let radius = 0.000038 * rng.range_f64(0.8, 1.3)
+        s.add(path, sides, rng.unit() * 0.99, .Some(centre), { t => radius * (1.0 - 0.75 * t) })
+    }
+}
+
+/// Every strand's own shade, across, from root to tip, up.
+pub fn hair_image() -> image.Image {
+    let rng = std.rand.seeded(29)
+    let wide: u64 = 256
+    let high: u64 = 64
+    let shade: Vec<V3> = []
+    for _ in 0..wide {
+        let light = rng.range_f64(0.70, 0.88)
+        let warm = rng.range_f64(-0.05, 0.05)
+        shade.push(v3(light + warm, light, light - warm))
+    }
+    let pixels: Vec<u8> = Vec.with_capacity(wide * high * 4)
+    for y in 0..high {
+        // Roots are darker than the ends, which have seen more sun.
+        let t = 1.0 - y.to_f64() / (high - 1).to_f64()
+        for x in 0..wide {
+            let c = shade[x].mul(0.94 + 0.08 * t)
+            for value in [c.x, c.y, c.z] { pixels.push(byte(value)) }
+            pixels.push(255u8)
+        }
+    }
+    image.Image { w: wide.to_u32(), h: high.to_u32(), pixels: move pixels }
 }
 
 /// Smoothed distance from the centre of the skull to its surface.
@@ -184,7 +241,8 @@ pub fn hair(scalp: Scalp, skin: Mesh, head: u64) -> Strands {
         quads.push(f)
         reach.push(area)
     }
-    let back = v3(0.0, 0.30, -1.0).unit()
+    // A high bun shows from the front as well as the side.
+    let back = v3(0.0, 1.0, -1.0).unit()
     let s = Strands {}
     let uneven = noise.Noise { seed: 19u32 }
     let roots: u64 = 0
@@ -205,16 +263,27 @@ pub fn hair(scalp: Scalp, skin: Mesh, head: u64) -> Strands {
         let inside = scalp.inside(root) + 0.0035 * wander
         let keep = rng.unit() < std.f64.clamp((inside + 0.002) / 0.020, 0.06, 1.0)
         if inside <= -0.002 || !keep || root.y <= centre.y - 0.085 { continue }
-        roots += 1
         let way = root.sub(centre).unit()
+        // Hair beside the ear is too short to reach the bun.
+        if root.z > centre.z - 0.036 && root.y < centre.y - 0.002 {
+            short(mut s, mut rng, skull, centre, way, v3(0.0, -0.62, -0.78), 16)
+            continue
+        }
+        roots += 1
+        // Locks sit at slightly different heights, so the surface is not one smooth shell.
+        let lock = 0.0007 * uneven.simplex3((root.x * 130.0).to_f32(), (root.y * 130.0).to_f32(), (root.z * 130.0 + 9.0).to_f32()).value.to_f64() + 0.0003 * rng.normal()
         let angle = std.f64.acos(std.f64.clamp(way.dot(back), -1.0, 1.0))
+        // Hair at the front falls away from a soft parting before it turns back.
+        let parting = root.x - 0.010
+        let fall = 0.20 * std.f64.clamp(parting / 0.012, -1.0, 1.0) * std.f64.clamp((root.z - centre.z - 0.005) / 0.05, 0.0, 1.0)
         let path: Vec<V3> = []
         for k in 0..12 {
             let t = k.to_f64() / 11.0
-            let aim = if angle > 0.001 {
+            let straight = if angle > 0.001 {
                 way.mul(std.f64.sin((1.0 - t) * angle)).add(back.mul(std.f64.sin(t * angle))).unit()
             } else { way }
-            let lift = 0.0008 + 0.0060 * std.f64.sin(std.f64.PI * std.f64.min(1.0, t * 1.15) * 0.5) * std.f64.min(1.0, angle)
+            let aim = straight.add(v3(fall * std.f64.sin(std.f64.PI * t), 0.0, 0.0)).unit()
+            let lift = 0.0008 + lock * std.f64.sin(std.f64.PI * t) + 0.0095 * std.f64.sin(std.f64.PI * std.f64.min(1.0, t * 1.15) * 0.5) * std.f64.min(1.0, angle)
                 + 0.03 * std.f64.max(0.0, t - 0.8)
             path.push(centre.add(aim.mul(skull.radius(aim) + lift)))
         }
@@ -234,10 +303,21 @@ pub fn hair(scalp: Scalp, skin: Mesh, head: u64) -> Strands {
         grow(mut s, mut rng, stray, centre, 1, 0.0006)
     }
 
-    let bun = centre.add(back.mul(skull.radius(back) + 0.024))
+    // Fine, short new hairs soften the line where the hair begins.
+    for _ in 0..30000 {
+        let f = quads[rng.below(quads.len())]
+        let root = skin.points[f.at[0]].lerp(skin.points[f.at[2]], rng.unit())
+        let inside = scalp.inside(root)
+        if inside < -0.005 || inside > 0.008 || root.z < centre.z - 0.036 || rng.unit() > 0.16 + (inside + 0.005) * 40.0 { continue }
+        short(mut s, mut rng, skull, centre, root.sub(centre).unit(), v3(0.0, 0.25, -1.0), 1)
+    }
+
+    let bun = centre.add(back.mul(skull.radius(back) + 0.026))
     let side = back.cross(v3(1.0, 0.0, 0.0)).unit()
     let other = back.cross(side)
-    for _ in 0..BUN_GUIDES {
+    for n in 0..BUN_GUIDES {
+        // Hair is wound in uneven locks, and a few ends work loose.
+        let loose = n % 20 == 0
         let start = rng.unit() * 2.0 * std.f64.PI
         let around = rng.unit() * 2.0 * std.f64.PI
         let thick = 0.0105 * std.f64.sqrt(rng.unit() * 0.35 + 0.65)
@@ -246,10 +326,13 @@ pub fn hair(scalp: Scalp, skin: Mesh, head: u64) -> Strands {
             let t = k.to_f64() / 19.0
             let (st, ct) = std.f64.sin_cos(start + t * 2.6 * std.f64.PI)
             let (sw, cw) = std.f64.sin_cos(around + t * 2.2)
-            let ring = 0.0165 + thick * cw
-            path.push(bun.add(side.mul(ct * ring)).add(other.mul(st * ring)).add(back.mul(thick * 1.25 * sw)))
+            let turn = start + t * 2.6 * std.f64.PI
+            let lump = 1.0 + 0.16 * std.f64.sin(3.0 * turn + 1.7 * around) + 0.07 * std.f64.sin(7.0 * turn + 1.0)
+            let out = if loose { 0.0065 * t * t } else { 0.0 }
+            let ring = 0.0195 + thick * 1.2 * cw * lump + 0.0016 * std.f64.sin(2.0 * turn) + out
+            path.push(bun.add(side.mul(ct * ring)).add(other.mul(st * ring)).add(back.mul(thick * 1.6 * sw * lump + out)))
         }
-        grow(mut s, mut rng, path, centre, 10, 0.0016)
+        grow(mut s, mut rng, path, bun, if loose { 2 } else { 10 }, if loose { 0.0006 } else { 0.0014 })
     }
     s
 }
@@ -284,11 +367,13 @@ pub fn brows(b: Body, skin: Mesh) -> Strands {
                 face.points.push(p)
             }
         }
-        for _ in 0..620 {
+        for _ in 0..820 {
             // `t` runs from beside the nose to the outer tip.
             let t = rng.unit()
             let across = rng.unit() - 0.5
-            let wide = 0.0078 * std.f64.min(1.0, 0.55 + t * 2.5) * (1.0 - 0.80 * t * t)
+            // Brows start softly, and thin out towards the tail.
+            if rng.unit() > std.f64.min(0.25 + 5.0 * t, 1.0 - 0.75 * soft_step(0.55, 1.0, t)) { continue }
+            let wide = 0.0088 * std.f64.min(1.0, 0.55 + t * 2.5) * (1.0 - 0.80 * t * t)
             let x = std.f64.abs(eye.x) - 0.0175 + 0.0415 * t
             let arch = 0.0128 + 0.0052 * std.f64.sin(std.f64.PI * std.f64.min(1.0, t * 0.80 + 0.02)) - 0.0035 * t * t
             let y = eye.y + arch + across * wide
@@ -305,7 +390,7 @@ pub fn brows(b: Body, skin: Mesh) -> Strands {
                 path.push(v3(px, py, face_at(face, px, py) + 0.0001 + 0.0006 * std.f64.sin(std.f64.PI * d * 0.7)))
                 sides.push(v3(-std.f64.sin(bend) * out, std.f64.cos(bend), 0.0))
             }
-            s.add(path, sides, { d => 0.000048 * (1.0 - 0.75 * d) })
+            s.add(path, sides, 0.0, .None, { d => 0.000066 * (1.0 - 0.75 * d) })
         }
     }
     s
@@ -321,9 +406,14 @@ pub fn lashes(b: Body, open: Body, shut: f64) -> Strands {
         let upper = i % 2 == 1
         let line = lid_edge(open.lash_lines[i], eye).map { k => b.lash_lines[i][k] }
         if line.len() < 4 { continue }
-        let hairs: u64 = if upper { 95 } else { 50 }
+        let hairs: u64 = if upper { 130 } else { 46 }
         for _ in 0..hairs {
-            let t = rng.unit() * (line.len() - 1).to_f64()
+            // Lashes gather into small points.
+            // They stop short of the corners, where lids meet, and shorten there.
+            let place = rng.range_f64(0.07, 0.93)
+            let spot = place * (line.len() - 1).to_f64()
+            let tuft = std.f64.round(spot * 3.5) / 3.5
+            let t = std.f64.clamp(spot, 0.0, (line.len() - 1).to_f64() - 0.001)
             let k = std.num.min(t.to_u64(), line.len() - 2)
             let edge = line[k].lerp(line[k + 1], t - k.to_f64())
             let away = edge.sub(eye).unit()
@@ -331,16 +421,16 @@ pub fn lashes(b: Body, open: Body, shut: f64) -> Strands {
             let root = edge.add(away.mul(0.0012))
             let along = line[k + 1].sub(line[k]).unit()
             let lift = v3(0.0, if upper { 1.0 - 1.3 * shut } else { -1.0 }, 0.0)
-            let fan = (root.x - eye.x) * 22.0 + rng.normal() * 0.08
-            let long = if upper { rng.range_f64(0.0050, 0.0074) } else { rng.range_f64(0.0026, 0.0040) }
+            let fan = (root.x - eye.x) * 26.0 + (tuft - spot) * 0.9 + rng.normal() * 0.07
+            let long = (if upper { rng.range_f64(0.0046, 0.0070) } else { rng.range_f64(0.0026, 0.0040) }) * (0.55 + 0.45 * std.f64.sin(std.f64.PI * place))
             let path: Vec<V3> = []
             let sides: Vec<V3> = []
             for n in 0..6 {
                 let d = n.to_f64() / 5.0
-                path.push(root.add(away.mul(long * d * (1.0 - 0.25 * d))).add(lift.mul(long * 0.62 * d * d)).add(v3(fan * long * d, 0.0, 0.0)))
+                path.push(root.add(away.mul(long * d * (1.0 - 0.25 * d))).add(lift.mul(long * (if upper { 0.50 } else { 0.34 }) * d * d)).add(v3(fan * long * d, 0.0, 0.0)))
                 sides.push(along)
             }
-            s.add(path, sides, { d => 0.000070 * (1.0 - 0.80 * d) })
+            s.add(path, sides, 0.0, .None, { d => 0.000095 * (1.0 - 0.85 * d) })
         }
     }
     s
