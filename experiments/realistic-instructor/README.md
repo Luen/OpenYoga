@@ -26,8 +26,16 @@ blood run --release -- build assets out
 
 `fetch` downloads about 11 MB,
 checks every file against `assets.sha256`, and keeps them in `assets`. The build takes
-a few seconds, and stops if the front knee holds more than 1.5° from its 101°
-target or the feet slide.
+about a minute. It stops if the front knee holds more than 1.5° from its 101°
+target, the feet slide, or the leggings poke through the top.
+
+To check her shape quickly while sculpting, draw clay pictures of the body. This
+takes a few seconds and needs no downloads:
+
+```sh
+mkdir -p clay
+blood run --release -- clay clay
+```
 
 Then set `BLOODSHOT` to your Bloodshot source folder and render:
 
@@ -51,7 +59,11 @@ For a close-up of the face, create an empty file at
 | File | Purpose |
 |---|---|
 | `main.blood` | Commands, body shape, and face. Start here to change how she looks |
-| `body.blood` | Body, skeleton, and bone weights. The only file that knows about MakeHuman |
+| `anatomy.blood` | Our own body: joints, bones, muscles, tendons, hands, and feet. Change her shape here |
+| `solid.blood` | Solid shapes that blend together, used to sculpt the anatomy |
+| `wrap.blood` | Wraps the anatomy in skin, softens it, and draws clay pictures |
+| `graft.blood` | Joins our body to the head, and works out how skin follows each bone |
+| `body.blood` | The `Body` type, and the borrowed head. The only file that reads MakeHuman |
 | `clothes.blood` | Our own tank top and leggings |
 | `cloth.blood` | How the clothes hang, fold, and crease as she moves, and their hems |
 | `room.blood` | Our own oak floor, plaster wall, and yoga mat |
@@ -70,11 +82,19 @@ changing either.
 
 | Part | Source |
 |---|---|
-| Skin, clothes, eyes, brows, lashes, hair, movement, scene | Made by our own code |
-| Body shape, skeleton, and bone weights | MakeHuman, adjusted to our own proportions and face |
+| Body, skeleton, and bone weights below the neck | Made by our own code |
+| Skin colour, clothes, eyes, brows, lashes, hair, movement, scene | Made by our own code |
+| Head and face shape, and how the face follows its bones | MakeHuman, adjusted to our own face |
+| Joint names and their order | MakeHuman |
 
-Replace the borrowed part when we can make our own just as realistic. A new body
-only needs to fill in the `Body` type in `body.blood`.
+No model, scan, or person was measured or traced for the body. Its sizes were
+chosen by eye to follow ordinary adult anatomy. They have not been checked
+against published measurements.
+
+Her body is complete under her clothes, but plain like a shop mannequin, with no
+intimate detail. Keep it that way, and always show her dressed.
+
+Replace the borrowed head when we can make our own just as realistic.
 
 ## Asset records
 
@@ -82,7 +102,7 @@ Downloaded on 31 December 2026.
 
 | Item | Creator | Source | Licence | Changes |
 |---|---|---|---|---|
-| Base mesh, skeleton, bone weights, and body shapes | MakeHuman | [MPFB](https://github.com/makehumancommunity/mpfb2) v2.0.18, commit `d0a32e5` | CC0 (its code is GPLv3, and we use none of it) | Combined into one body, chest detail removed, smoothed |
+| Base mesh, skeleton, bone weights, and body shapes | MakeHuman | [MPFB](https://github.com/makehumancommunity/mpfb2) v2.0.18, commit `d0a32e5` | CC0 (its code is GPLv3, and we use none of it) | Combined into one body, smoothed, and cut at the neck. Only the head is shown |
 | Expression shapes `faceunits01` | MakeHuman community | [Pack](https://files.makehumancommunity.org/functional/faceunits01.zip) | Listed as CC0 | Mixed into a slight smile, and used to shut her eyes |
 
 The way body shapes are combined, and the table that closes the chest surface in

@@ -7,7 +7,7 @@ namespace instructor
 
 /// An adult woman.
 const SHAPE: Shape = Shape { age: 0.74, muscle: 0.62, weight: 0.44, height: 0.52, proportions: 0.72 }
-const SKIN_PIXELS: u64 = 4096
+pub const SKIN_PIXELS: u64 = 4096
 const FLOOR_PIXELS: u64 = 4096
 
 /// Shapes that shut both eyes.
@@ -54,15 +54,16 @@ priv fn write_drape(out: str, name: str, d: Drape, seam: V3 -> f64) needs { std.
     write(out, name, d.encode(seam).view_of(), "${d.mesh.points.len()} points, ${d.gap() * 1000.0} mm between the last and first frames")?
 }
 
-pub fn build(assets: str, out: str) needs { std.sys.Fs, std.sys.Stdio } fails { BadAsset } {
+pub fn build(assets: str, out: str) needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { BadAsset } {
     std.sys.Fs.make_dir_all(out) catch { std.sys.IoError { .. } => fail BadAsset { what: "cannot make $out" } }
-    let body = Body.make(assets, SHAPE, face())?
+    let old = Body.make(assets, SHAPE, face())?
+    let trunk = Trunk.make(old)?
+    let body = trunk.with_head(old)?
     let head = body.joint("head")?
     let fit = Fit.of(body)?
     let outfit = Outfit.make(body, fit)
 
-    let shown = bare_skin(body, fit)?
-    let skin = body.skin.part(shown).smooth()
+    let skin = body.skin.part(body.skin.faces.clone())
     press_lips(mut skin, body.marks)
     let scalp = Scalp.of(body)?
     write_mesh(out, "body.bin", skin, scalp.paint(skin, head))?
@@ -70,10 +71,10 @@ pub fn build(assets: str, out: str) needs { std.sys.Fs, std.sys.Stdio } fails { 
     write_strands(out, "brows.bin", brows(body, skin))?
 
     // The same skin and lashes with her eyes shut, for blinking.
-    let asleep = Body.make(assets, SHAPE, shut_eyes())?
+    let asleep = trunk.with_head(Body.make(assets, SHAPE, shut_eyes())?)?
     let blinks: Vec<f64> = []
     for f in 0..FRAMES { blinks.push(blink(f.to_f64() / FPS.to_f64())) }
-    let shut_skin = asleep.skin.part(shown).smooth()
+    let shut_skin = asleep.skin.part(asleep.skin.faces.clone())
     press_lips(mut shut_skin, body.marks)
     write(out, "body_blink.bin", skin.encode_change(shut_skin, body.eyes, blinks).view_of(), "eyelids")?
     let bones = body.joints.len()
@@ -99,15 +100,34 @@ pub fn build(assets: str, out: str) needs { std.sys.Fs, std.sys.Stdio } fails { 
     let motion = warrior2(body)?
     if motion.knee_low < FRONT_KNEE - KNEE_SPARE || motion.knee_high > FRONT_KNEE + KNEE_SPARE { fail BadAsset { what: "the front knee misses its target angle" } }
     if motion.ankle_drift > 0.0001 { fail BadAsset { what: "her feet slide" } }
-    let drape = Cloth.new(outfit.cage, JERSEY, { p => fit.slack(p) }).drape(body, motion.poses).dress(outfit.top, body, motion.poses)
+    let (drape, tights) = all {
+        Cloth.new(outfit.cage, JERSEY, { p => fit.slack(p) }).drape(body, motion.poses).dress(outfit.top, body, motion.poses)
+        Cloth.new(outfit.inner, STRETCH, { p => fit.crease(p) }).drape(body, motion.poses).dress(outfit.leggings, body, motion.poses)
+    }
     write_drape(out, "top.bin", drape, { _p => 1.0 })?
-    let tights = Cloth.new(outfit.inner, STRETCH, { p => fit.crease(p) }).drape(body, motion.poses).dress(outfit.leggings, body, motion.poses)
     let poke = drape.poke(tights, 0.010)
     std.sys.Stdio.write_out("leggings come ${poke * 1000.0} mm through the top\n") catch { std.sys.IoError { .. } => fail BadAsset { what: "cannot print" } }
     if poke > 0.0 { fail BadAsset { what: "the leggings poke through the top" } }
     write_drape(out, "leggings.bin", tights, { p => fit.seam(p) })?
     write(out, "motion.bin", motion.encode(body)?.view_of(),
         "front knee ${motion.knee_low} to ${motion.knee_high} degrees, ankles move ${motion.ankle_drift * 1000.0} mm")?
+}
+
+/// Draw quick clay pictures of our own body, for sculpting.
+pub fn clay(out: str) needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { BadAsset } {
+    let s = anatomy()
+    let f = Frame.new()
+    let skin = rest_skin(s, 0.003)
+    let n = skin.normals()
+    std.sys.Stdio.eprintln("${skin.points.len()} points, ${skin.faces.len()} faces")
+    let hand = f.hand(0.085, 0.01, 0.0)
+    write_image(out, "clay_full.png", skin.clay(n, s, v3(0.0, 0.0, 1.0), v3(0.0, 0.79, 0.0), 1.66, 1100, 1000), "front")?
+    write_image(out, "clay_back.png", skin.clay(n, s, v3(0.45, 0.05, -1.0), v3(0.0, 0.79, 0.0), 1.66, 1100, 1000), "back")?
+    write_image(out, "clay_chest.png", skin.clay(n, s, v3(0.25, 0.10, 1.0), v3(0.06, 1.36, 0.0), 0.42, 1100, 800), "shoulders")?
+    write_image(out, "clay_arm.png", skin.clay(n, s, v3(0.35, 0.25, 1.0), f.elbow, 0.42, 1100, 800), "arm")?
+    write_image(out, "clay_palm.png", skin.clay(n, s, f.back.mul(-1.0), hand, 0.24, 800, 800), "palm")?
+    write_image(out, "clay_hand.png", skin.clay(n, s, f.back.add(f.thumb.mul(0.35)), hand, 0.24, 800, 800), "back of hand")?
+    write_image(out, "clay_foot.png", skin.clay(n, s, v3(-0.5, 0.75, 1.0), f.ankle.add(v3(0.0, -0.02, 0.055)), 0.27, 800, 800), "foot")?
 }
 
 pub fn main() -> u8 {
@@ -119,10 +139,13 @@ pub fn main() -> u8 {
                 std.sys.Stdio.write_out("$n files checked\n")?
                 0u8
             } else if a.len() == 3 && a[0] == "build" {
-                build(a[1], a[2])?
+                provide { std.tasks.PoolTasks } { build(a[1], a[2])? }
+                0u8
+            } else if a.len() == 2 && a[0] == "clay" {
+                provide { std.tasks.PoolTasks } { clay(a[1])? }
                 0u8
             } else {
-                std.sys.Stdio.eprintln("usage: instructor fetch ASSETS MANIFEST | instructor build ASSETS OUTPUT")
+                std.sys.Stdio.eprintln("usage: instructor fetch ASSETS MANIFEST | instructor build ASSETS OUTPUT | instructor clay OUTPUT")
                 2u8
             }
         } catch {

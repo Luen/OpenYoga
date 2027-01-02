@@ -75,9 +75,11 @@ again to carry on from the last finished frame.
 Her clothes, skin, eyes, brows, lashes, hair, movement, and studio are made by this
 code. No image files are used.
 
-Her body shape, skeleton, and bone weights are MakeHuman's, with the same settings
-as the Bloodshot test. The [asset records](../realistic-instructor/README.md#asset-records)
-there cover both. The table that closes the chest surface in `body.py` comes from
+Her body shape, skeleton, and bone weights are MakeHuman's, with the settings the
+Bloodshot test used at the time. That test has since made its own body below the
+neck, and this one has not. Both download the same files, so the
+[asset records](../realistic-instructor/README.md#asset-records) there cover both. Here,
+the files are combined into one body, smoothed, and closed at the chest. The table that closes the chest surface in `body.py` comes from
 [Anny](https://github.com/naver/anny) by NAVER, commit `8f35dc2` (Apache-2.0).
 
 This code has no licence of its own until the project chooses one.

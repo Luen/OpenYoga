@@ -257,12 +257,12 @@ impl bloodshot.Painter for Room {
                 sample_key: .Some(1),
                 // Spend most samples on her hair, eyes, and edges. Plain walls need few.
                 spp: 64u32, min_spp: 8u32, adaptive_error: 0.02, bounces: 4u32, denoise_passes: 3u32, coverage_filter: 0.6
-                environment: v(0.10, 0.11, 0.12), zenith: v(0.13, 0.14, 0.16), exposure: 1.3
+                environment: v(0.10, 0.11, 0.12), zenith: v(0.13, 0.14, 0.16), exposure: 1.45
             })
             let white = v(1.0, 1.0, 1.0)
             show(mut stage, r.body, t, bloodshot.Material3D { albedo: white, albedo_map: r.skin_map, normal_map: r.relief, normal_strength: 2.0, roughness_map: r.shine, roughness: 1.0, base_ior: 1.4, subsurface_radius: v(0.0016, 0.0007, 0.0004) })
-            stage.scene3d.dynamic_instance(r.top.mesh, r.top.drape, t, bloodshot.Transform3D {}, bloodshot.Material3D { albedo: bloodshot.V3.srgb(201u8, 98u8, 72u8), albedo_map: r.hem, roughness: 0.88, base_ior: 1.35, fuzz_weight: 0.22, fuzz_roughness: 0.55, fuzz_color: v(0.95, 0.72, 0.62) })
-            stage.scene3d.dynamic_instance(r.legs.mesh, r.legs.drape, t, bloodshot.Transform3D {}, bloodshot.Material3D { albedo: bloodshot.V3.srgb(37u8, 77u8, 83u8), albedo_map: r.seams, roughness: 0.80, base_ior: 1.35, specular_weight: 0.7, fuzz_weight: 0.18, fuzz_roughness: 0.5, fuzz_color: v(0.60, 0.78, 0.80) })
+            stage.scene3d.dynamic_instance(r.top.mesh, r.top.drape, t, bloodshot.Transform3D {}, bloodshot.Material3D { albedo: bloodshot.V3.srgb(150u8, 84u8, 72u8), albedo_map: r.hem, roughness: 0.88, base_ior: 1.35, fuzz_weight: 0.22, fuzz_roughness: 0.55, fuzz_color: v(0.95, 0.72, 0.62) })
+            stage.scene3d.dynamic_instance(r.legs.mesh, r.legs.drape, t, bloodshot.Transform3D {}, bloodshot.Material3D { albedo: bloodshot.V3.srgb(38u8, 42u8, 50u8), albedo_map: r.seams, roughness: 0.80, base_ior: 1.35, specular_weight: 0.7, fuzz_weight: 0.18, fuzz_roughness: 0.5, fuzz_color: v(0.60, 0.78, 0.80) })
             show(mut stage, r.eyes, t, bloodshot.Material3D { albedo: white, albedo_map: r.eye_map, roughness: 0.08 })
             let j = r.motion.head
             let bind = v(m[j*3], m[j*3+1], m[j*3+2])
@@ -273,7 +273,7 @@ impl bloodshot.Painter for Room {
             stage.scene3d.instance(r.mat, bloodshot.Transform3D.at(v(0.0, -0.004, 0.0)), bloodshot.Material3D { albedo: white, albedo_map: r.mat_map, roughness: 0.9 })
             let here = bloodshot.Transform3D {}
             stage.scene3d.instance(r.floor, bloodshot.Transform3D.at(v(0.0, -0.009, 0.0)), bloodshot.Material3D { albedo: white, albedo_map: r.floor_map, roughness: 0.42 })
-            stage.scene3d.instance(r.walls, here, bloodshot.Material3D { albedo: bloodshot.V3.srgb(234u8, 227u8, 215u8), albedo_map: r.plaster, triplanar_scale: 0.125, roughness: 0.94 })
+            stage.scene3d.instance(r.walls, here, bloodshot.Material3D { albedo: bloodshot.V3.srgb(226u8, 225u8, 222u8), albedo_map: r.plaster, triplanar_scale: 0.125, roughness: 0.94 })
             stage.scene3d.instance(r.trim, here, bloodshot.Material3D { albedo: bloodshot.V3.srgb(238u8, 234u8, 226u8), roughness: 0.45 })
             let corner = bloodshot.Transform3D.at(v(1.70, -0.009, -1.20))
             stage.scene3d.instance(r.pot, corner, bloodshot.Material3D { albedo: bloodshot.V3.srgb(214u8, 203u8, 186u8), roughness: 0.6 })
@@ -285,8 +285,8 @@ impl bloodshot.Painter for Room {
             // Soft daylight from the window side, a weak fill, and low sun.
             stage.scene3d.push_area_light(r.card, bloodshot.AreaLight { position: v(-2.9, 2.3, 2.3), target: chest, up, width: 2.4, height: 2.4, flux: v(66.0, 64.2, 62.4), cast_shadow: false })
             stage.scene3d.push_area_light(r.card, bloodshot.AreaLight { position: v(3.2, 1.8, 2.4), target: chest, up, width: 2.4, height: 2.4, flux: v(16.0, 16.6, 18.0), cast_shadow: false })
-            stage.scene3d.directional(r.card, v(0.80, -0.36, -0.30).unit(), 0.5, v(7.5, 6.2, 4.6))
-            stage.set_cinema_grade(bloodshot.gpu.CinemaGrade { log_contrast: 1.14, bloom_threshold: 1.4, bloom_intensity: 0.04, star_intensity: 0.0, vignette: 0.14, grain: 0.006 })
+            stage.scene3d.directional(r.card, v(0.80, -0.36, -0.30).unit(), 0.5, v(8.6, 7.7, 6.5))
+            stage.set_cinema_grade(bloodshot.gpu.CinemaGrade { log_contrast: 1.40, bloom_threshold: 1.8, bloom_intensity: 0.03, star_intensity: 0.0, vignette: 0.05, grain: 0.012, mtf_softness_px: 0.55 })
         }
     }
 }

@@ -19,7 +19,7 @@ const THICK: f64 = 0.0024
 @derive(Copy)
 pub struct Fabric { stiff: f64, spare: f64, spread: f64 }
 /// Light jersey that falls into soft folds.
-pub const JERSEY: Fabric = Fabric { stiff: 0.07, spare: 0.170, spread: 0.0075 }
+pub const JERSEY: Fabric = Fabric { stiff: 0.12, spare: 0.110, spread: 0.0075 }
 /// Thick, stretchy knit that stays smooth.
 pub const STRETCH: Fabric = Fabric { stiff: 0.18, spare: 0.110, spread: 0.010 }
 
@@ -347,27 +347,31 @@ pub fn seam_image() -> image.Image {
 
 /// How far `inner` comes through this garment, in metres. It looks at every
 /// fifth frame, and leaves out points within `rim` of this garment's edge.
-pub fn Drape.poke(d: Drape, inner: Drape, rim: f64) -> f64
+pub fn Drape.poke(d: Drape, inner: Drape, rim: f64) -> f64 needs { std.tasks.Tasks }
     requires d.frames.len() == inner.frames.len()
 {
     let edges = hems(d.mesh)
     let far = d.mesh.points.map { p => to_hem(p, edges, d.mesh.points) }
-    let most: f64 = 0.0
-    let shell = Mesh { bones: 0, faces: d.mesh.faces.clone() }
-    for f in 0..d.frames.len() {
-        if f % 5 != 0 { continue }
-        shell.points = d.frames[f].clone()
+    let looks: Vec<u64> = []
+    for f in 0..d.frames.len() { if f % 5 == 0 { looks.push(f) } }
+    let found = std.tasks.par_map_dynamic(looks, 1, { f =>
+        let shell = Mesh { bones: 0, faces: d.mesh.faces.clone(), points: d.frames[f].clone() }
         let normals = shell.normals()
+        let most: f64 = 0.0
         for p in inner.frames[f] {
             let best: u64 = 0
             let gap: f64 = 1.0
             for k in 0..shell.points.len() {
-                let away = shell.points[k].sub(p).size()
-                if away < gap { gap = away; best = k }
+                let away = shell.points[k].sub(p)
+                let square = away.dot(away)
+                if square < gap { gap = square; best = k }
             }
-            if gap < 0.02 && far[best] > rim { most = std.f64.max(most, p.sub(shell.points[best]).dot(normals[best])) }
+            if gap < 0.0004 && far[best] > rim { most = std.f64.max(most, p.sub(shell.points[best]).dot(normals[best])) }
         }
-    }
+        most
+    })
+    let most: f64 = 0.0
+    for m in found { most = std.f64.max(most, m) }
     most
 }
 
