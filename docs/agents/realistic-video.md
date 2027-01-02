@@ -166,6 +166,9 @@ These changed the picture more than any detail on the person:
 - **Press the lips together.** A gap of under a millimetre shows as a black slit.
 - **Shade the top of the eyeball** and keep irises dull. Bright, orange eyes look
   fake.
+- **Round the hairline and sweep the hair.** A flat hairline with every strand
+  running straight back looks like a cap. Ours peaks in the middle, falls from a
+  soft parting, and fades out over about 2 cm.
 - **Give plain surfaces some life.** Faint variation in the wall's plaster, a
   speckled mat with printed lines, and folds in her eyelids all help.
 - **Make leggings grip at the ankle** and keep them dull. Ours flared like trousers

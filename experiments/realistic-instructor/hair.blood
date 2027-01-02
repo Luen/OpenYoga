@@ -30,7 +30,8 @@ pub fn Scalp.of(b: Body) -> Scalp fails { BadAsset } {
 pub fn Scalp.inside(s: Scalp, p: V3) -> f64 {
     let q = p.sub(s.centre)
     // High on the forehead and low at the nape, then curving down to the ear.
-    let forehead = (q.y - 0.052) * 0.80 - (q.z - 0.058) * 0.60
+    // It is round, so it sits highest in the middle.
+    let forehead = (q.y - 0.059 + std.f64.min(0.007, 4.5 * q.x * q.x)) * 0.80 - (q.z - 0.058) * 0.60
     // The temple slopes down to a short sideburn in front of the ear.
     let temple = (1.15 * std.f64.max(q.y, 0.0) - 0.006 - q.z + 0.5 * std.f64.min(q.y, 0.0)) * 0.66
     let sideburn = q.y + 0.020 + 4.0 * std.f64.max(0.0, -0.036 - q.z)
@@ -47,7 +48,7 @@ pub fn Scalp.ear(s: Scalp, p: V3) -> f64 {
 pub fn Scalp.paint(s: Scalp, m: Mesh, head: u64) -> Vec<V3> {
     let out: Vec<V3> = []
     for i in 0..m.points.len() {
-        let cover = if m.weight(i, head) > 0.5 { std.f64.clamp((s.inside(m.points[i]) - 0.001) / 0.016, 0.0, 1.0) } else { 0.0 }
+        let cover = if m.weight(i, head) > 0.5 { std.f64.clamp((s.inside(m.points[i]) - 0.003) / 0.024, 0.0, 1.0) } else { 0.0 }
         out.push(v3(1.0 - cover * 0.84, 1.0 - cover * 0.90, 1.0 - cover * 0.93))
     }
     out
@@ -187,7 +188,7 @@ pub fn hair_image() -> image.Image {
         // Roots are darker than the ends, which have seen more sun.
         let t = 1.0 - y.to_f64() / (high - 1).to_f64()
         for x in 0..wide {
-            let c = shade[x].mul(0.86 + 0.16 * t)
+            let c = shade[x].mul(0.94 + 0.08 * t)
             for value in [c.x, c.y, c.z] { pixels.push(byte(value)) }
             pixels.push(255u8)
         }
@@ -272,12 +273,16 @@ pub fn hair(scalp: Scalp, skin: Mesh, head: u64) -> Strands {
         // Locks sit at slightly different heights, so the surface is not one smooth shell.
         let lock = 0.0007 * uneven.simplex3((root.x * 130.0).to_f32(), (root.y * 130.0).to_f32(), (root.z * 130.0 + 9.0).to_f32()).value.to_f64() + 0.0003 * rng.normal()
         let angle = std.f64.acos(std.f64.clamp(way.dot(back), -1.0, 1.0))
+        // Hair at the front falls away from a soft parting before it turns back.
+        let parting = root.x - 0.010
+        let fall = 0.20 * std.f64.clamp(parting / 0.012, -1.0, 1.0) * std.f64.clamp((root.z - centre.z - 0.005) / 0.05, 0.0, 1.0)
         let path: Vec<V3> = []
         for k in 0..12 {
             let t = k.to_f64() / 11.0
-            let aim = if angle > 0.001 {
+            let straight = if angle > 0.001 {
                 way.mul(std.f64.sin((1.0 - t) * angle)).add(back.mul(std.f64.sin(t * angle))).unit()
             } else { way }
+            let aim = straight.add(v3(fall * std.f64.sin(std.f64.PI * t), 0.0, 0.0)).unit()
             let lift = 0.0008 + lock * std.f64.sin(std.f64.PI * t) + 0.0095 * std.f64.sin(std.f64.PI * std.f64.min(1.0, t * 1.15) * 0.5) * std.f64.min(1.0, angle)
                 + 0.03 * std.f64.max(0.0, t - 0.8)
             path.push(centre.add(aim.mul(skull.radius(aim) + lift)))

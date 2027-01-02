@@ -22,3 +22,10 @@ test "every hair shade is a brown that darkens towards the root" {
     assert m.w == 256u32 && m.h == 64u32 && m.pixels.len() == 256 * 64 * 4
     for x in 0..256 { assert m.pixels[x * 4] > m.pixels[(63 * 256 + x) * 4] }
 }
+
+test "the hairline is highest in the middle of her forehead" {
+    let middle = scalp().inside(scalp().centre.add(v3(0.0, 0.060, 0.050)))
+    let side = scalp().inside(scalp().centre.add(v3(0.035, 0.060, 0.050)))
+    assert side > middle
+    assert !grows(0.072, -0.018, 0.0) // in front of the ear
+}
