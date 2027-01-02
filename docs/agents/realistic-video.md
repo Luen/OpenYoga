@@ -176,10 +176,16 @@ bones and muscles, then skin. What we learned:
 - **Bare anatomy looks like wire.** Sink bones below the surface, then soften the
   skin. Hands and feet need less softening than the torso.
 - **Sculpt in clay.** Clay pictures take seconds, and faults show without colour.
-- **Keep skin fine.** A 3 mm mesh made hands lumpy. We use 2 mm.
+- **Keep skin fine.** A 3 mm mesh made hands lumpy. We use 1.6 mm.
+- **Add flesh last.** Muscles looked like ropes and plates until we smoothed the
+  skin by a set depth: about 16 mm on the torso and 2 mm on the hands. Small bumps
+  fade and large forms stay. Smooth the copy that clothes are fitted to as well.
+- **Check for holes.** Distances can read too large in flat areas, which left a hole
+  in one hand. A test now looks for open edges.
 - **Skin must follow its own side.** When 2% of one knee followed the other leg,
   a bump appeared in a wide stance.
 - **Give joints room to bend.** A short handover between bones pinches the knee.
+- **Fill behind the knee.** The back of a bent knee caves in. A small pad there helps.
 - **Fit clothes to the real body.** Push cloth out wherever it is too close, then
   pull straps tight so they bridge hollows. Otherwise collarbones cut through.
 - **Keep the body plain.** It is complete under the clothes, like a shop mannequin.
@@ -187,6 +193,27 @@ bones and muscles, then skin. What we learned:
 
 Still to do: our own head, a faint line at the neck join, and muscles that shift
 as she moves.
+
+### Ten common 3D techniques
+
+The maintainer shared [a post](https://www.instagram.com/reel/DhnamMTxtlc/) listing
+ten techniques for realistic 3D. Here is where each one stands:
+
+| Technique | In our film |
+|---|---|
+| Shapes made by code | Yes: body, clothes, room, and plant |
+| Many copies of one object | Only for dust. Nothing else repeats enough to need it |
+| Physically based materials | Yes |
+| Reflections | Yes, traced by the renderer |
+| Inverse kinematics | Yes, to keep her feet planted |
+| Particles | Yes: 90 fine specks of dust drift through the sunlight |
+| Light scattering under skin | Yes |
+| Light in the air | Yes, very faint haze. It added no measurable render time |
+| Motion blur | Yes. The shutter stays open for half of each frame |
+| Film-like colour | Yes, with AgX instead of the ACES the post names |
+
+Two lessons: dust specks over about 1 mm look like lint on dark leggings, and fabric
+fibres must use each point's place at rest, or they slide as she moves.
 
 ### Making close-ups hold up
 

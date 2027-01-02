@@ -15,13 +15,14 @@ const THICK: f64 = 0.0024
 
 /// What a garment is made of. `stiff` is how strongly it resists small
 /// wrinkles, from 0 to 1. `spare` is how much wider it is cut than her body.
+/// `sink` is how far it can press in from its resting place, in metres.
 /// `spread` is how far, in metres, the finished garment looks for its cage.
 @derive(Copy)
-pub struct Fabric { stiff: f64, spare: f64, spread: f64 }
+pub struct Fabric { stiff: f64, spare: f64, spread: f64, sink: f64 }
 /// Light jersey that falls into soft folds.
-pub const JERSEY: Fabric = Fabric { stiff: 0.12, spare: 0.110, spread: 0.0075 }
+pub const JERSEY: Fabric = Fabric { stiff: 0.12, spare: 0.110, spread: 0.0075, sink: 0.0020 }
 /// Thick, stretchy knit that stays smooth.
-pub const STRETCH: Fabric = Fabric { stiff: 0.18, spare: 0.110, spread: 0.010 }
+pub const STRETCH: Fabric = Fabric { stiff: 0.18, spare: 0.110, spread: 0.010, sink: 0.0012 }
 
 priv struct Tie { a: u64, b: u64, long: f64, firm: f64 }
 priv struct Pull { bone: u64, share: f64 }
@@ -161,7 +162,7 @@ pub fn Cloth.drape(c: Cloth, b: Body, poses: Vec<Pose>) -> Drape {
                     let goal = goals[from][i].lerp(goals[f][i], t)
                     let off = now[i].sub(goal)
                     // Never sink into her body, or drift beyond the slack.
-                    let inward = off.dot(normals[i]) + 0.0030
+                    let inward = off.dot(normals[i]) + c.fabric.sink
                     if inward < 0.0 { off = off.sub(normals[i].mul(inward)) }
                     let most = 0.0004 + 0.020 * c.slack[i]
                     if off.size() > most { off = off.unit().mul(most) }
