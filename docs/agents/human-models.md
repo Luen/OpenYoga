@@ -5,7 +5,7 @@ licence at its source again before adding any files.
 
 | Model | Licence | Good for | Limits |
 |---|---|---|---|
-| **[MakeHuman / MPFB](https://github.com/makehumancommunity/mpfb2)** | Core assets and output: CC0. MPFB code: GPLv3 | **In use for the head only.** Adjustable adult bodies and skeletons. Our Blood code reads the CC0 data files directly | MPFB's own code runs inside Blender. Default hair and skin need work to look real |
+| **[MakeHuman / MPFB](https://github.com/makehumancommunity/mpfb2)** | Core assets and output: CC0. MPFB code: GPLv3 | **In use for the head only.** The Blender experiment still uses the whole body. Adjustable adult bodies and skeletons. Our Blood code reads the CC0 data files directly | MPFB's own code runs inside Blender. Default hair and skin need work to look real |
 | **[Anny](https://github.com/naver/anny)** | Code: Apache-2.0. MakeHuman data: CC0 | Clear reference for how MakeHuman bodies are combined. We used it first, then replaced it with Blood | Python only. No finished skin, hair, or clothes. **Avoid its `smplx` option: non-commercial only** |
 | **[MHR](https://github.com/facebookresearch/MHR)** | Apache-2.0 repository | Realistic body shape and natural bending at joints | No skin textures, hair, or clothes found. Confirm the terms of the model files |
 | **[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)** | MIT | 115 rigged, textured characters; quick pipeline tests | Low-detail models that look dated, and not dressed for yoga. Archived. Use adult models only |

@@ -231,8 +231,55 @@ as she moves.
   samples per pixel, but walls do not. With `adaptive_error: 0.02`, a still took 42
   seconds instead of 73 and looked nearly the same.
 
-Still to improve: the face close up. A yoga teacher has not reviewed the
+### Test 3: the same scene in Blender
+
+In January 2027 we rebuilt the clip from scratch in
+[Blender](https://www.blender.org/) 5.3.1, sharing only MakeHuman's open body data.
+Its body below the neck is still MakeHuman's, and not [our own body](#our-own-body).
+The code is in
+[experiments/blender-instructor](../../experiments/blender-instructor/README.md).
+
+| | Blender | Bloodshot studio version ([PR 10](https://github.com/Luen/OpenYoga/pull/10)) |
+|---|---|---|
+| Language | Python only | Blood |
+| Whole body | Convincing | Convincing |
+| Close up | Better: pores, fine hairs, and stitching hold up | Hair looks speckled; the face needs finer detail |
+| Size and render time for 8 s | 1280×720, 102 minutes on a busy Mac. Frames took 10 to 16 seconds when it was free, so about 45 to 60 minutes is likely | 1920×1080, 87 minutes |
+| Build time | About 80 seconds | A few seconds |
+
+The sizes differ, so the times are not a like-for-like speed test. The comparison was
+made before the Bloodshot work in [Making close-ups hold up](#making-close-ups-hold-up),
+so the close-up result may no longer hold.
+
+What worked:
+
+- **Light matters more than detail at full-body distance.** Soft light from every
+  side looked flat and computer-made. One window, little fill, and a hard patch of
+  sun on the wall looked filmed.
+- **Corrective Smooth** after the skeleton evens out hips, knees, and shoulders.
+- **Real hair curves are affordable.** With tens of thousands of strands, a
+  1280×720 frame still took 10 to 16 seconds.
+- **24 samples with noise removal** looked the same as 96 in our stills.
+
+Problems worth avoiding:
+
+- **Jittery leggings:** cloth simulation failed behind the bent knee, where tight
+  cloth is squeezed between two parts of the leg. Let leggings follow the skeleton,
+  and add creases in the material. Simulate only loose clothes.
+- **Green eyelids:** light scattering at full depth tints thin skin green. Reduce it
+  around the eyes and ears.
+- **Hair floating by the ears:** ears hide the side of the skull. Fill the gap from
+  an oval head, which is narrower than it is long.
+- **Busy Mac:** a frame took up to 17 minutes while another render was running, and
+  twice as long as usual while other work filled the memory. Run one at a time.
+
+Still to fix in the Blender clip: the front of the top slips under the leggings,
+leaving small flaps at the sides. The `Rim` group in `clothes.py`, which keeps the
+neckline off her skin, also pulls in the hem.
+
+Still to improve in both: the face close up. A yoga teacher has not reviewed the
 movement. Questions for them are in [the review sheet](../reviews/warrior-2.md).
 
 Our own body with Bloodshot is the leading option, but no production tool has been
-chosen. Blender remains the fallback for hair and clothing.
+chosen. Blender now has a working test too. It was stronger close up than the earlier
+Bloodshot film, but it needs Python. The maintainer decides which to use.
