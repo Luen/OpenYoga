@@ -37,8 +37,49 @@ source code, and issue trackers.
 | **[Blender](https://www.blender.org/)** (fallback) | Most complete choice for people, clothing, hair, and motion capture. [Our test](agents/realistic-video.md#test-3-the-same-scene-in-blender) looked better close up than the first Bloodshot studio film, but needs Python. It has not been compared with the newer one |
 | **[Sculta](https://github.com/wrong-nebula/sculta)** | Modelling for AI agents. Suited to solid objects such as props, not people. [Forma](https://github.com/Maathony/forma-rust-blender-) is its old name, and [RayCodes_Forma](https://github.com/47thtechcorner/RayCodes_Forma) is a tutorial |
 | **[BoneDry](https://github.com/wrong-nebula/bonedry) and [Jolteon](https://github.com/wrong-nebula/jolteon)** | Rigging and rendering tools from Sculta's author. Very new, and include no realistic person |
+| **[Vork](https://github.com/voyager-so/vork)** | The only other renderer here worth testing. Path tracing on Apple Silicon, with skin scattering, hair, animated characters, and motion blur. MIT or Apache-2.0. Written in Rust, so using it needs the maintainer's approval. Its guide warns that heavy scenes can fail on a Mac |
+| **[Marmor](https://github.com/AndreaDev3D/Marmor)** | A version of Sculta with more materials. GPL-3.0. For objects, not people. In its own blind test, judges preferred Blender's models 31 times out of 36 |
 | **[blender-blood](https://github.com/codejunkie99/blender-blood)** | Very early, with no licence detected |
 | **MetaHuman** | Possibly the most realistic, but [its hardware guide](https://dev.epicgames.com/documentation/metahuman/metahuman-hardware-requirements-in-unreal-engine) asks for more than our 16 GB M2 test Mac. Its licence page could not be read |
+
+### Other projects written in Blood
+
+The maintainer suggested these on 2 January 2027. We read their documentation,
+licences, and some source files. We ran only Retake. All are less than two weeks
+old, and the claims about them are their own.
+
+| Project | Licence | Use to us |
+|---|---|---|
+| **[Retake](https://github.com/nodetool-ai/retake)** | GPL-3.0, with AGPL-3.0 strings | **Works for music.** Songs are written as code, and it exports WAV. Has a singing bowl, handpan, gong, bamboo flute, and piano |
+| **[Plasma](https://github.com/guapdad4000/plasma)** | MIT for code; some assets reserved | **Learn from.** Bends joints by blending rotations, so knees and elbows keep their width. Its [joint guide](https://github.com/guapdad4000/plasma/blob/HEAD/JOINT-SHAPE.md) is also a good checklist |
+| **[Bleedner](https://github.com/Poligoning/bleedner)** | MIT | **Learn from.** Describes an animation in words and reports sliding feet, twitching joints, wrong bends, and poor balance. Its people suit games, not realism |
+| **[BloodRig](https://github.com/Eliasdevai/bloodrig)** | AGPL-3.0; its output is free to use | Stylised game characters. Ideas only: do not copy its code |
+| **[Blood Blender](https://github.com/lassejlv/blood-blender)** | GPL-3.0 | Watch. A port of Blender that reports 65% of features done, but only 41% of rendering |
+| **[Bloodyframes](https://github.com/tuancookiez-hub/bloodyframes)**, **[Arteria](https://github.com/regueiroangel/arteria)**, **[Scar](https://github.com/OxFrancesco/scar)** | MIT | Perhaps later, for titles, captions, and a trailer |
+| **[Bloodmotion](https://github.com/bikinmotion/bloodmotion)** | Apache-2.0 | The same |
+| **[Vessel](https://github.com/mubarakmarafa/vessel)** | MIT | Abstract visuals that follow music. Perhaps later, for a meditation screen |
+| **[Basalt](https://github.com/osfv/basalt)** | MIT | Landscapes. Perhaps later, for outdoor backgrounds. Its download is for Windows only |
+| **[Sculptis](https://github.com/QromaDigital/sculptis)** | MIT | Solid objects. Could make props |
+| **[Scalpta](https://github.com/jhsu/scalpta)** | GPL-3.0 | The same |
+| **[Bloodpose](https://github.com/machillef/bloodpose)** | MIT | Checks 3D models in a browser, on Linux only. We don't export models |
+| **[Blood Dungeon 3D](https://github.com/omd01/blood-dungeon-3d)** | MIT | A Windows game. Nothing we need |
+
+Before using Retake, note:
+
+- Its example songs include over 1,100 sound files in a folder named after Suno, an AI
+  music service. Their rights are unclear, so use only its code-made instruments.
+- Avoid its AGPL-3.0 strings (Cremona) until the project licence is chosen.
+- At least its handpan and flute derive from a project called CHIMERAX, whose
+  licence we could not find. Check this before publishing any music.
+- Keep it as a separate tool. Copying its code into the app would bring in the GPL.
+
+We also looked through a [list of apps like Blender](https://bugsinside.com/search/?q=blender).
+The rest are modelling, landscape, building, or game tools, judged only from their
+short descriptions. None offers a realistic person. Two could help if we ever sculpt
+by hand: [OxyBrush](https://github.com/crisprintsstuff/OxyBrush) and
+[Rust3D](https://github.com/eedali/Rust3D), both Apache-2.0 and written in Rust.
+
+BoneDry, listed above, also describes ways to bend joints without losing width.
 
 ### Realistic people
 
@@ -65,7 +106,13 @@ text of its own, so we replaced it with one we painted in code.
 - Google's speech service is the simplest place to start for voices.
   [ElevenLabs](https://elevenlabs.io/creative-terms) restricts some standalone
   sharing of files, so it needs written confirmation first.
-- No music or voice has been generated yet.
+- [Retake](https://github.com/nodetool-ai/retake) v0.1.1 made a 65-second test track
+  on the M2 Mac in about 15 seconds, at no cost. We wrote the notes and used its
+  strings, singing bowl, handpan, and bamboo flute. The maintainer has not judged it
+  yet, and it is not in the repository. To render without opening the app, run
+  `build/renderers/starter/render SONG OUT`, which writes one sound file per
+  instrument. We mixed them with FFmpeg.
+- No voice has been generated yet.
 
 ### Render time
 
