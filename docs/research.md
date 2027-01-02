@@ -72,6 +72,10 @@ On an Apple M2 with 16 GB, a realistic 1280×720 frame takes about 2.8 seconds a
 16 samples per pixel. One minute of video at 30 frames per second would take
 about 84 minutes.
 
+The sunlit studio film is 1920×1080 at 24 samples per pixel. Its 240 frames took
+87 minutes, or about 22 seconds each. One minute of video would take about 11
+hours.
+
 ## Recommendations
 
 1. **Keep our Blood body code with Bloodshot** for the next tests. Return to Blender only if
@@ -106,8 +110,9 @@ about 84 minutes.
 
 As a rough example, 100 transitions of 4 seconds and 60 breathing loops of 6
 seconds make 760 seconds of video. That is about 18 hours of rendering for one
-instructor and camera angle at 720p on the test Mac. 1080p has 2.25 times as many
-pixels, so allow roughly 40 hours.
+instructor and camera angle at 720p on the test Mac. At the studio film's 1080p
+settings it would be about 140 hours, so a faster computer or cheaper settings
+will matter.
 
 ### Making the instructor more convincing
 

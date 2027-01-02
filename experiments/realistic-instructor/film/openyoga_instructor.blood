@@ -117,15 +117,16 @@ priv fn garment(mut g: bloodshot.Geometry3D, name: str) -> Garment needs { std.s
     let n = word(b, 0).to_u64()
     let ni = word(b, 1).to_u64()
     let frames = word(b, 2).to_u64()
-    if b.len() != (4 + ni + frames*n*6) * 4 { fail bad("cloth file has the wrong length") }
+    if b.len() != (4 + ni + n + frames*n*6) * 4 { fail bad("cloth file has the wrong length") }
     let mesh = bloodshot.Mesh3D {}
     let paint: Vec<bloodshot.Paint3D> = []
-    let first = 4 + ni
+    let first = 4 + ni + n
     for i in 0..n {
         let p = vec(b, first + i*6)
         mesh.positions.push(p)
         mesh.normals.push(vec(b, first + i*6 + 3))
-        mesh.uvs.push(bloodshot.UV3D { u: p.x, v: p.y })
+        // The hem is painted by distance from the edge of the fabric.
+        mesh.uvs.push(bloodshot.UV3D { u: (p.x + p.y) * 12.0, v: 1.0 - std.f32.clamp(real(b, 4 + ni + i) / 0.05, 0.005, 0.995) })
         paint.push(bloodshot.Paint3D { tint: v(1.0, 1.0, 1.0), source: p })
     }
     for i in 0..ni { mesh.indices.push(word(b, 4 + i)) }
@@ -150,11 +151,91 @@ priv fn strands(mut g: bloodshot.Geometry3D, name: str) -> bloodshot.MeshId need
     g.add(move mesh)
 }
 
+priv fn uv(u: f32, w: f32) -> bloodshot.UV3D { bloodshot.UV3D { u, v: w } }
+/// The floor, 8 m wide and 6 m deep, as `room.blood` paints it.
+priv fn floor() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    m.push_quad_uv([v(-4.0, 0.0, 4.2), v(4.0, 0.0, 4.2), v(4.0, 0.0, -1.8), v(-4.0, 0.0, -1.8)], [uv(0.0, 1.0), uv(1.0, 1.0), uv(1.0, 0.0), uv(0.0, 0.0)], v(0.0, 1.0, 0.0))
+    m
+}
+/// A plaster back wall, and a side wall with a tall window the sun shines through.
+priv fn walls() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    m.push_box(v(-4.0, -0.01, -1.90), v(4.0, 3.2, -1.78), 1.0)
+    m.push_box(v(-3.3, -0.01, -1.78), v(-3.2, 0.55, 1.2), 1.0)
+    m.push_box(v(-3.3, 2.75, -1.78), v(-3.2, 3.2, 1.2), 1.0)
+    m.push_box(v(-3.3, 0.55, -1.78), v(-3.2, 2.75, -1.25), 1.0)
+    m.push_box(v(-3.3, 0.55, 0.55), v(-3.2, 2.75, 1.2), 1.0)
+    m
+}
+/// A skirting board and the window's glazing bars.
+priv fn trim() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    m.push_beveled_aabb(v(-4.0, -0.009, -1.785), v(4.0, 0.11, -1.765), 0.004, 2)
+    for z in [-0.65f32, -0.05f32] { m.push_box(v(-3.28, 0.55, z - 0.02), v(-3.22, 2.75, z + 0.02), 1.0) }
+    for y in [1.28f32, 2.02f32] { m.push_box(v(-3.28, y - 0.02, -1.25), v(-3.22, y + 0.02, 0.55), 1.0) }
+    m
+}
+priv fn pot() -> bloodshot.Mesh3D {
+    bloodshot.Mesh3D.lathe([bloodshot.profile3d(0.0, 0.0), bloodshot.profile3d(0.115, 0.0), bloodshot.profile3d(0.125, 0.012), bloodshot.profile3d(0.172, 0.29), bloodshot.profile3d(0.174, 0.305), bloodshot.profile3d(0.166, 0.308), bloodshot.profile3d(0.158, 0.295), bloodshot.profile3d(0.150, 0.20), bloodshot.profile3d(0.0, 0.20)], 72)
+}
+/// One leaf: a pointed oval, folded along its middle and drooping at the tip.
+priv fn leaf(mut m: bloodshot.Mesh3D, base: bloodshot.V3, way: bloodshot.V3, long: f32, wide: f32) {
+    let up = v(0.0, 1.0, 0.0)
+    let side = way.cross(up).unit()
+    let face = side.cross(way).unit()
+    let first = m.positions.len().to_u32()
+    for i in 0..=10 {
+        let t = i.to_f32() / 10.0
+        let half = wide * std.f32.sin(std.f32.PI * std.f32.pow(t, 0.72)) * (1.0 - 0.25 * t)
+        let spine = base.add(way.mul(long * t)).sub(up.mul(long * 0.42 * t * t))
+        for k in 0..5 {
+            let a = (k.to_f32() - 2.0) / 2.0
+            m.positions.push(spine.add(side.mul(half * a)).add(face.mul(half * 0.35 * a * a)))
+            m.normals.push(face.sub(side.mul(0.6 * a)).add(way.mul(0.7 * t)).unit())
+            m.uvs.push(uv(a * 0.5 + 0.5, t))
+        }
+    }
+    for i in 0u32..10u32 { for k in 0u32..4u32 {
+        let a = first + i * 5u32 + k
+        for c in [a, a + 1u32, a + 5u32, a + 1u32, a + 6u32, a + 5u32] { m.indices.push(c) }
+    } }
+}
+/// A leafy plant: curved stems, each with leaves along its upper half.
+priv fn plant() -> (bloodshot.Mesh3D, bloodshot.Mesh3D) {
+    let stems = bloodshot.Mesh3D {}
+    let leaves = bloodshot.Mesh3D {}
+    let rng = std.rand.seeded(41)
+    for i in 0..13 {
+        let turn = (i.to_f64() * 2.399).to_f32()
+        let lean = rng.range_f64(0.10, 0.42).to_f32()
+        let high = rng.range_f64(0.50, 0.98).to_f32()
+        let out = v(std.f32.cos(turn), 0.0, std.f32.sin(turn))
+        let last = out.mul(0.03).add(v(0.0, 0.26, 0.0))
+        for k in 1..=12 {
+            let t = k.to_f32() / 12.0
+            let next = out.mul(0.03 + lean * t * t).add(v(0.0, 0.26 + high * t, 0.0))
+            stems.push_strut(last, next, 0.0032 * (1.2 - t), 0.0032 * (1.2 - t))
+            if k >= 5 {
+                let spin = turn + k.to_f32() * 2.4
+                let way = v(std.f32.cos(spin), 0.35, std.f32.sin(spin)).unit()
+                let long = rng.range_f64(0.11, 0.19).to_f32()
+                leaf(mut leaves, next, way, long, long * 0.24)
+            }
+            last = next
+        }
+    }
+    (stems, leaves)
+}
+
 pub struct Room {
     priv body: Part, priv top: Garment, priv legs: Garment, priv eyes: Part, priv lashes: Part
     priv hair: bloodshot.MeshId, priv brows: bloodshot.MeshId, priv motion: Motion
     priv skin_map: bloodshot.Map3D, priv eye_map: bloodshot.Map3D
-    priv mat: bloodshot.MeshId, priv sweep: bloodshot.MeshId, priv card: bloodshot.MeshId
+    priv mat: bloodshot.MeshId, priv card: bloodshot.MeshId
+    priv floor: bloodshot.MeshId, priv floor_map: bloodshot.Map3D, priv walls: bloodshot.MeshId, priv trim: bloodshot.MeshId
+    priv hem: bloodshot.Map3D
+    priv pot: bloodshot.MeshId, priv soil: bloodshot.MeshId, priv stems: bloodshot.MeshId, priv leaves: bloodshot.MeshId
     priv close: bool
 }
 priv fn show(mut stage: bloodshot.Stage, p: Part, t: u64, m: bloodshot.Material3D) {
@@ -167,30 +248,43 @@ impl bloodshot.Painter for Room {
             let h = at(r.motion, frame_of(r.motion, t), r.motion.head)
             let m = r.motion.m
             let head = v(m[h+9], m[h+10], m[h+11])
-            let eye = if r.close { head.add(v(0.42, 0.10, 1.25)) } else { v(0.42, 1.32, 5.1) }
-            let aim = if r.close { head.add(v(0.0, 0.02, 0.0)) } else { v(0.0, 0.83, 0.0) }
-            let cam = bloodshot.Camera3D.photograph(eye, aim, aim.sub(eye).length(), 0.024, if r.close { 0.070 } else { 0.055 }, 0.0)
+            let eye = if r.close { head.add(v(0.42, 0.10, 1.25)) } else { v(0.42, 1.22, 5.1) }
+            let aim = if r.close { head.add(v(0.0, 0.02, 0.0)) } else { v(0.05, 0.80, 0.0) }
+            let cam = bloodshot.Camera3D.photograph(eye, aim, aim.sub(eye).length(), 0.024, if r.close { 0.070 } else { 0.066 }, 0.0)
             stage.scene3d.begin(cam, bloodshot.Trace3D {
+                // The camera is still, so the same samples every frame stop the room from shimmering.
+                sample_key: .Some(1),
                 spp: 48u32, bounces: 6u32, denoise_passes: 3u32, coverage_filter: 0.6
-                environment: v(0.20, 0.19, 0.18), exposure: 1.4
+                environment: v(0.10, 0.11, 0.12), zenith: v(0.13, 0.14, 0.16), exposure: 1.3
             })
             let white = v(1.0, 1.0, 1.0)
             show(mut stage, r.body, t, bloodshot.Material3D { albedo: white, albedo_map: r.skin_map, roughness: 0.46, base_ior: 1.4, subsurface_radius: v(0.0024, 0.0010, 0.0006) })
-            stage.scene3d.dynamic_instance(r.top.mesh, r.top.drape, t, bloodshot.Transform3D {}, bloodshot.Material3D { albedo: bloodshot.V3.srgb(206u8, 104u8, 76u8), roughness: 0.82 })
-            stage.scene3d.dynamic_instance(r.legs.mesh, r.legs.drape, t, bloodshot.Transform3D {}, bloodshot.Material3D { albedo: bloodshot.V3.srgb(38u8, 78u8, 84u8), roughness: 0.74 })
+            stage.scene3d.dynamic_instance(r.top.mesh, r.top.drape, t, bloodshot.Transform3D {}, bloodshot.Material3D { albedo: bloodshot.V3.srgb(201u8, 98u8, 72u8), albedo_map: r.hem, roughness: 0.88, base_ior: 1.35, fuzz_weight: 0.22, fuzz_roughness: 0.55, fuzz_color: v(0.95, 0.72, 0.62) })
+            stage.scene3d.dynamic_instance(r.legs.mesh, r.legs.drape, t, bloodshot.Transform3D {}, bloodshot.Material3D { albedo: bloodshot.V3.srgb(36u8, 74u8, 80u8), albedo_map: r.hem, roughness: 0.70, base_ior: 1.4, fuzz_weight: 0.12, fuzz_roughness: 0.45, fuzz_color: v(0.60, 0.78, 0.80) })
             show(mut stage, r.eyes, t, bloodshot.Material3D { albedo: white, albedo_map: r.eye_map, roughness: 0.08 })
             let j = r.motion.head
             let bind = v(m[j*3], m[j*3+1], m[j*3+2])
             let pose = bloodshot.Transform3D { x: v(m[h], m[h+3], m[h+6]), y: v(m[h+1], m[h+4], m[h+7]), z: v(m[h+2], m[h+5], m[h+8]), origin: head.sub(row(m, h, bind)) }
-            stage.scene3d.instance(r.hair, pose, bloodshot.Material3D { albedo: v(0.052, 0.027, 0.017), roughness: 0.38, anisotropy: 0.6 })
+            stage.scene3d.instance(r.hair, pose, bloodshot.Material3D { albedo: v(0.050, 0.025, 0.015), roughness: 0.36, anisotropy: 0.6, base_ior: 1.3 })
             stage.scene3d.instance(r.brows, pose, bloodshot.Material3D { albedo: v(0.065, 0.038, 0.026), roughness: 0.6 })
             show(mut stage, r.lashes, t, bloodshot.Material3D { albedo: v(0.02, 0.014, 0.012), roughness: 0.6 })
             stage.scene3d.instance(r.mat, bloodshot.Transform3D.at(v(0.0, -0.004, 0.0)), bloodshot.Material3D { albedo: bloodshot.V3.srgb(126u8, 142u8, 118u8), roughness: 0.9 })
-            stage.scene3d.instance(r.sweep, bloodshot.Transform3D.at(v(0.0, -0.009, 0.0)), bloodshot.Material3D { albedo: bloodshot.V3.srgb(226u8, 211u8, 192u8), roughness: 0.85 })
+            let here = bloodshot.Transform3D {}
+            stage.scene3d.instance(r.floor, bloodshot.Transform3D.at(v(0.0, -0.009, 0.0)), bloodshot.Material3D { albedo: white, albedo_map: r.floor_map, roughness: 0.42 })
+            stage.scene3d.instance(r.walls, here, bloodshot.Material3D { albedo: bloodshot.V3.srgb(228u8, 221u8, 209u8), roughness: 0.94 })
+            stage.scene3d.instance(r.trim, here, bloodshot.Material3D { albedo: bloodshot.V3.srgb(238u8, 234u8, 226u8), roughness: 0.45 })
+            let corner = bloodshot.Transform3D.at(v(1.70, -0.009, -1.20))
+            stage.scene3d.instance(r.pot, corner, bloodshot.Material3D { albedo: bloodshot.V3.srgb(214u8, 203u8, 186u8), roughness: 0.6 })
+            stage.scene3d.instance(r.soil, bloodshot.Transform3D.at(v(1.70, 0.27, -1.20)), bloodshot.Material3D { albedo: v(0.035, 0.024, 0.017), roughness: 0.95 })
+            stage.scene3d.instance(r.stems, corner, bloodshot.Material3D { albedo: bloodshot.V3.srgb(92u8, 104u8, 58u8), roughness: 0.6 })
+            stage.scene3d.instance(r.leaves, corner, bloodshot.Material3D { albedo: bloodshot.V3.srgb(62u8, 92u8, 50u8), roughness: 0.42, diffuse_transmission: 0.25 })
             let up = v(0.0, 1.0, 0.0)
             let chest = v(0.0, 1.0, 0.0)
-            stage.scene3d.area_light(r.card, v(-2.6, 3.1, 3.0), chest, up, 2.2, 2.2, v(118.0, 108.0, 95.0))
-            stage.scene3d.area_light(r.card, v(3.0, 2.2, 1.6), chest, up, 1.6, 2.4, v(30.0, 33.0, 38.0))
+            // Soft daylight from the window side, a weak fill, and low sun.
+            stage.scene3d.push_area_light(r.card, bloodshot.AreaLight { position: v(-2.9, 2.3, 2.3), target: chest, up, width: 2.4, height: 2.4, flux: v(74.0, 72.0, 70.0), cast_shadow: false })
+            stage.scene3d.push_area_light(r.card, bloodshot.AreaLight { position: v(3.2, 1.8, 2.4), target: chest, up, width: 2.4, height: 2.4, flux: v(6.0, 6.4, 7.2), cast_shadow: false })
+            stage.scene3d.directional(r.card, v(0.80, -0.36, -0.30).unit(), 0.5, v(7.5, 6.2, 4.6))
+            stage.set_cinema_grade(bloodshot.gpu.CinemaGrade { log_contrast: 1.14, bloom_threshold: 1.4, bloom_intensity: 0.04, star_intensity: 0.0, vignette: 0.14, grain: 0.006 })
         }
     }
 }
@@ -203,13 +297,17 @@ priv fn film(close: bool) -> bloodshot.Scene<Room> needs { std.sys.Fs } fails { 
     for i in 4..(b.len() / 4) { m.push(real(b, i)) }
     let motion = Motion { joints, frames, head: word(b, 2).to_u64(), m: move m }
     let g = bloodshot.Geometry3D {}
+    let plant = plant()
     let room = Room {
         body: shifting(mut g, "body.bin", "body_blink.bin", motion)?, top: garment(mut g, "top.bin")?, legs: garment(mut g, "leggings.bin")?
         eyes: part(mut g, "eyes.bin", motion)?, lashes: shifting(mut g, "lashes.bin", "lashes_blink.bin", motion)?
         hair: strands(mut g, "hairmesh.bin")?, brows: strands(mut g, "brows.bin")?, motion: motion.clone()
         skin_map: g.encoded_image(load("skin.png")?)?, eye_map: g.encoded_image(load("eye.png")?)?
         mat: g.add(bloodshot.Mesh3D.slab(v(1.95, 0.008, 0.68), 0.003))
-        sweep: g.add(bloodshot.Mesh3D.cyclorama(14.0, 6.0, -2.6, 1.2, 6.0)), card: g.add(bloodshot.Mesh3D.panel())
+        card: g.add(bloodshot.Mesh3D.panel())
+        floor: g.add(floor()), floor_map: g.encoded_image(load("floor.png")?)?, walls: g.add(walls()), trim: g.add(trim())
+        hem: g.encoded_image(load("hem.png")?)?
+        pot: g.add(pot()), soil: g.add(bloodshot.Mesh3D.disc(0.15, 48)), stems: g.add(move plant.0), leaves: g.add(move plant.1)
         close
     }
     let seq = bloodshot.Seq.new()
@@ -219,7 +317,7 @@ priv fn film(close: bool) -> bloodshot.Scene<Room> needs { std.sys.Fs } fails { 
     seq.seek(bloodshot.ms(8000))
     bloodshot.Scene<Room> {
         title: "OpenYoga instructor", duration_ns: bloodshot.ms(8000), rig: move room, geometry: move g
-        spec: bloodshot.CanvasSpec { width_px: bloodshot.EvenPx(1280u32), height_px: bloodshot.EvenPx(720u32), fps: bloodshot.Fps(30u32), scale: bloodshot.BackingScale.OneX, ..bloodshot.CanvasSpec.hd1080p60() }
+        spec: bloodshot.CanvasSpec { width_px: bloodshot.EvenPx(1920u32), height_px: bloodshot.EvenPx(1080u32), fps: bloodshot.Fps(30u32), scale: bloodshot.BackingScale.OneX, ..bloodshot.CanvasSpec.hd1080p60() }
         tl: seq.compile_timeline()?, audio: []
     }
 }

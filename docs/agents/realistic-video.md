@@ -129,6 +129,26 @@ rendering.
 - **Keep only the largest piece after cutting,** or scraps of sleeve float beside
   her.
 
+- **Give fabric edges some thickness.** Paper-thin edges look fake. Each open edge
+  gets a 2.4 mm rim, and a line of stitches painted by distance from the edge.
+
+### Making the picture look filmed
+
+These changed the picture more than any detail on the person:
+
+- **Use a real place, not an empty backdrop.** The studio has an oak floor painted
+  by `room.blood`, a plaster wall, a skirting board, and a plant.
+- **Let the sun through a window.** Shadows from its bars show the shape of the
+  room. Keep one strong soft light on her and very little fill, or she looks flat.
+- **Grade it like film:** slightly more contrast, a soft glow, and darker corners.
+- **Stop shimmer with a fixed `sample_key`.** It works only while the camera is
+  still. At 24 samples per pixel it removed the floor's shimmer, which was still
+  visible in measurements at 48 samples without it. A moving camera needs another
+  method.
+- **Hair shading:** Bloodshot's `fiber` option took about twice as long, speckled,
+  and made brown hair look blonde. Ordinary shading with a low `base_ior` looked
+  better.
+
 ### Test 3: the same scene in Blender
 
 In January 2027 we rebuilt the clip from scratch in

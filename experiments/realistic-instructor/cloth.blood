@@ -14,6 +14,8 @@ const STIFF: f64 = 0.18
 const JOIN: u64 = 30
 /// How far a garment looks around for its cage, in metres.
 const SPREAD: f64 = 0.010
+/// How thick the fabric looks at its edges, in metres.
+const THICK: f64 = 0.0024
 
 priv struct Tie { a: u64, b: u64, long: f64, firm: f64 }
 priv struct Pull { bone: u64, share: f64 }
@@ -208,19 +210,64 @@ pub fn Drape.dress(d: Drape, garment: Mesh, b: Body, poses: Vec<Pose>) -> Drape
     Drape { mesh: move mesh, frames: move frames }
 }
 
-/// Encode every frame of a garment.
+/// One step along a garment's open edge, with the cloth on its left.
+priv struct Hem { a: u64, b: u64 }
+
+/// The open edges of a mesh: sides that belong to only one face.
+priv fn hems(m: Mesh) -> Vec<Hem> {
+    let uses: Map<u64, u64> = Map.new()
+    for f in m.faces { for k in 0..f.corners {
+        let key = edge_key(f.at[k], f.at[(k + 1) % f.corners])
+        uses.insert(key, (uses.get_cloned(key) ?? 0) + 1)
+    } }
+    let out: Vec<Hem> = []
+    for f in m.faces { for k in 0..f.corners {
+        let a = f.at[k]
+        let b = f.at[(k + 1) % f.corners]
+        if (uses.get_cloned(edge_key(a, b)) ?? 0) == 1 { out.push(Hem { a, b }) }
+    } }
+    out
+}
+
+/// How far a point is from the nearest open edge, in metres.
+priv fn to_hem(p: V3, edges: Vec<Hem>, points: Vec<V3>) -> f64 {
+    let best: f64 = 1.0
+    for e in edges {
+        let a = points[e.a]
+        let along = points[e.b].sub(a)
+        let t = std.f64.clamp(p.sub(a).dot(along) / std.f64.max(along.dot(along), 1.0e-12), 0.0, 1.0)
+        best = std.f64.min(best, p.sub(a.add(along.mul(t))).size())
+    }
+    best
+}
+
+/// Encode every frame of a garment, and give its edges some thickness.
 ///
 /// Little endian: point count, index count, frame count, and zero. Then the
-/// indices, then 6 floats (position and normal) per point for each frame.
+/// indices, then each point's distance from an edge in metres, then 6 floats
+/// (position and normal) per point for each frame.
 pub fn Drape.encode(d: Drape) -> std.bytes.Bytes {
     let out = std.bytes.Bytes.new()
     let corners: Vec<u32> = []
     for f in d.mesh.faces { for k in 1..(f.corners - 1) { for c in [0u64, k, k + 1] { corners.push(f.at[c].to_u32()) } } }
-    out.push_u32_le(d.mesh.points.len().to_u32())
+    // Each edge point gets two more, which form the cut edge of the fabric.
+    let edges = hems(d.mesh)
+    let n = d.mesh.points.len()
+    let rim: Vec<u64> = []
+    let ids: Map<u64, u64> = Map.new()
+    for e in edges { for p in [e.a, e.b] { if !ids.contains(p) { ids.insert(p, rim.len()); rim.push(p) } } }
+    for e in edges {
+        let a = (n + 2 * (ids.get_cloned(e.a) ?? 0)).to_u32()
+        let b = (n + 2 * (ids.get_cloned(e.b) ?? 0)).to_u32()
+        for c in [a, a + 1u32, b, b, a + 1u32, b + 1u32] { corners.push(c) }
+    }
+    out.push_u32_le((n + 2 * rim.len()).to_u32())
     out.push_u32_le(corners.len().to_u32())
     out.push_u32_le(d.frames.len().to_u32())
     out.push_u32_le(0u32)
     for c in corners { out.push_u32_le(c) }
+    for p in d.mesh.points { put(mut out, to_hem(p, edges, d.mesh.points)) }
+    for _ in 0..(2 * rim.len()) { put(mut out, 0.0) }
     let shell = Mesh { bones: 0, faces: d.mesh.faces.clone() }
     for f in 0..d.frames.len() {
         shell.points = d.frames[f].clone()
@@ -229,8 +276,42 @@ pub fn Drape.encode(d: Drape) -> std.bytes.Bytes {
             put_v3(mut out, shell.points[i])
             put_v3(mut out, normals[i])
         }
+        let away: Vec<V3> = Vec.filled(rim.len(), v3(0.0, 0.0, 0.0))
+        for e in edges {
+            let side = shell.points[e.b].sub(shell.points[e.a])
+            for p in [e.a, e.b] {
+                let k = ids.get_cloned(p) ?? 0
+                away[k] = away[k].add(side.cross(normals[p]))
+            }
+        }
+        for k in 0..rim.len() {
+            let p = shell.points[rim[k]]
+            let face = if away[k].size() > 1.0e-9 { away[k].unit() } else { normals[rim[k]] }
+            put_v3(mut out, p)
+            put_v3(mut out, face)
+            put_v3(mut out, p.sub(normals[rim[k]].mul(THICK)))
+            put_v3(mut out, face)
+        }
     }
     out
+}
+
+/// The fabric's shade by distance from its edge, 50 mm from top to bottom: a
+/// folded hem that ends in a line of stitches.
+pub fn hem_image() -> image.Image {
+    let pixels: Vec<u8> = []
+    for y in 0..512 {
+        let mm = (y.to_f64() + 0.5) / 512.0 * 50.0
+        for x in 0..32 {
+            let line = (mm - 9.0) / 0.8
+            let stitch = if x % 16 < 11 { 0.30 } else { 0.16 }
+            let shade = 1.0 - stitch * std.f64.exp(-line * line) - 0.10 * std.f64.exp(-mm / 0.8) + (if mm < 9.0 { 0.015 } else { 0.0 })
+            let value = std.f64.round(std.f64.clamp(shade * 0.97, 0.0, 1.0) * 255.0).to_u8()
+            for _ in 0..3 { pixels.push(value) }
+            pixels.push(255u8)
+        }
+    }
+    image.Image { w: 32u32, h: 512u32, pixels: move pixels }
 }
 
 /// The furthest any point moves between the last frame and the first.
