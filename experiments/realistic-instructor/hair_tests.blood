@@ -1,0 +1,31 @@
+namespace instructor
+
+priv fn scalp() -> Scalp { Scalp { centre: v3(0.0, 1.678, 0.100) } }
+priv fn grows(x: f64, y: f64, z: f64) -> bool { scalp().inside(scalp().centre.add(v3(x, y, z))) > 0.0 }
+
+test "hair covers the head but not the face or ears" {
+    assert grows(0.0, 0.100, 0.0) && grows(0.0, 0.0, -0.09) // crown and back
+    assert grows(0.060, 0.030, 0.010) // temple
+    assert !grows(0.0, 0.020, 0.055) && !grows(0.050, -0.040, 0.030) // forehead and cheek
+    assert !grows(0.080, -0.030, -0.045) // ear
+}
+
+test "hair is the same on both sides" {
+    for i in 0..20 {
+        let y = i.to_f64() * 0.005 - 0.05
+        assert grows(0.070, y, -0.02) == grows(-0.070, y, -0.02)
+    }
+}
+
+test "every hair shade is a brown that darkens towards the root" {
+    let m = hair_image()
+    assert m.w == 256u32 && m.h == 64u32 && m.pixels.len() == 256 * 64 * 4
+    for x in 0..256 { assert m.pixels[x * 4] > m.pixels[(63 * 256 + x) * 4] }
+}
+
+test "the hairline is highest in the middle of her forehead" {
+    let middle = scalp().inside(scalp().centre.add(v3(0.0, 0.060, 0.050)))
+    let side = scalp().inside(scalp().centre.add(v3(0.035, 0.060, 0.050)))
+    assert side > middle
+    assert !grows(0.072, -0.018, 0.0) // in front of the ear
+}

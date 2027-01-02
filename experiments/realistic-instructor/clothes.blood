@@ -3,7 +3,7 @@ namespace instructor
 
 /// Heights and widths that place the clothes on this body, in metres.
 @derive(Copy)
-pub struct Fit { pub waist: f64, pub hem: f64, pub shoulder: V3, pub neck: V3, pub hip: V3, pub knee: V3 }
+pub struct Fit { pub waist: f64, pub hem: f64, pub shoulder: V3, pub neck: V3, pub hip: V3, pub knee: V3, pub ankle: V3 }
 
 pub fn Fit.of(b: Body) -> Fit fails { BadAsset } {
     Fit {
@@ -13,6 +13,7 @@ pub fn Fit.of(b: Body) -> Fit fails { BadAsset } {
         neck: b.head_of("neck01")?
         hip: b.head_of("upperleg01.L")?
         knee: b.head_of("lowerleg01.L")?
+        ankle: b.head_of("foot.L")?
     }
 }
 
@@ -24,7 +25,7 @@ priv fn outside(x: f64, y: f64, wide: f64, tall: f64) -> f64 {
 
 /// Positive where the leggings cover the body. Zero is the edge.
 pub fn Fit.legs(f: Fit, p: V3) -> f64 {
-    std.f64.min(std.f64.min(p.y - f.hem, f.waist - p.y), 0.34 - std.f64.abs(p.x))
+    std.f64.min(std.f64.min(p.y - f.hem, f.waist - 0.020 - p.y), 0.34 - std.f64.abs(p.x))
 }
 
 /// Distance from the armhole, positive on the cloth. Armholes curve in towards
@@ -41,7 +42,9 @@ pub fn Fit.top(f: Fit, p: V3) -> f64 {
     let front = p.z > f.neck.z
     let neck = outside(x, p.y - f.neck.y - 0.045, 0.088, if front { 0.125 } else { 0.080 })
     // Nothing above the straps, such as her head, is part of the top.
-    let height = std.f64.min(p.y - f.waist + 0.035, f.neck.y + 0.06 - p.y)
+    // The hem dips in the middle and curves up over her hips.
+    let side = std.f64.min(x / 0.15, 1.2)
+    let height = std.f64.min(p.y - f.waist + 0.078 - 0.034 * side * side, f.neck.y + 0.06 - p.y)
     std.f64.min(std.f64.min(arm, neck), height)
 }
 
@@ -96,6 +99,39 @@ priv fn wrap(cloth: Mesh, skin: Mesh, arms: Vec<bool>, loose: V3 -> f64) -> Mesh
     out
 }
 
+/// Draw `cloth` in to 2 mm off the skin where `amount` is 1, and leave it where
+/// it is 0.
+priv fn hug(cloth: Mesh, skin: Mesh, amount: V3 -> f64) -> Mesh {
+    let normals = skin.normals()
+    let out = cloth.part(cloth.faces.clone())
+    for i in 0..out.points.len() {
+        let p = out.points[i]
+        let share = amount(p)
+        if share <= 0.0 { continue }
+        let spot = v3(0.0, 0.0, 0.0)
+        let way = v3(0.0, 0.0, 0.0)
+        let total: f64 = 0.0
+        for k in 0..skin.points.len() {
+            let q = skin.points[k]
+            if std.f64.abs(q.y - p.y) > 0.03 { continue }
+            let far = q.sub(p).size() / 0.009
+            if far > 4.0 { continue }
+            let near = std.f64.exp(-far * far)
+            spot = spot.add(q.mul(near))
+            way = way.add(normals[k].mul(near))
+            total += near
+        }
+        if total < 1.0e-6 { continue }
+        let n = way.unit()
+        let off = p.sub(spot.mul(1.0 / total)).dot(n)
+        out.points[i] = p.add(n.mul((0.002 - off) * share))
+    }
+    out
+}
+
+/// How closely the leggings grip, from 0 to 1. They are tightest at the ankle.
+pub fn Fit.grip(f: Fit, p: V3) -> f64 { ease((f.hem + 0.15 - p.y) / 0.12) }
+
 /// `cage` and `inner` are coarser copies of the top and the leggings, used to
 /// work out their folds.
 pub struct Outfit { pub top: Mesh, pub cage: Mesh, pub leggings: Mesh, pub inner: Mesh }
@@ -104,7 +140,9 @@ pub struct Outfit { pub top: Mesh, pub cage: Mesh, pub leggings: Mesh, pub inner
 /// is close at the shoulders and around the armholes, and hangs from above the
 /// chest. A change lower down, where she curves most, leaves a ridge.
 priv fn Fit.hang(f: Fit, p: V3) -> f64 {
-    ease((f.shoulder.y + 0.035 - p.y) / 0.10) * ease(f.armhole(p) / 0.07)
+    // It is cut in at the sides of the waist, so it does not hang like a box.
+    let waist = (p.y - f.waist - 0.045) / 0.085
+    ease((f.shoulder.y + 0.035 - p.y) / 0.10) * ease(f.armhole(p) / 0.07) * (1.0 - 0.40 * std.f64.exp(-waist * waist) * ease((std.f64.abs(p.x) - 0.05) / 0.07))
 }
 
 pub fn Outfit.make(b: Body, f: Fit) -> Outfit {
@@ -124,13 +162,27 @@ pub fn Outfit.make(b: Body, f: Fit) -> Outfit {
         arms.push(share > 0.25 && skin.points[i].y < f.shoulder.y - 0.02)
     }
     let top = wrap(rough, skin, arms, { p => f.hang(p) })
-    let coarse = legs.part(legs.faces.filter { face => f.top(legs.points[face.at[0]]) > -0.01 })
+    // The cage runs past the hem, so the edge has something to follow.
+    let coarse = legs.part(legs.faces.filter { face => f.top(legs.points[face.at[0]]) > -0.028 })
     Outfit {
-        leggings: cloth.cut(cloth.points.map { p => f.legs(p) })
-        inner: legs.part(legs.faces.filter { face => f.legs(legs.points[face.at[0]]) > -0.02 })
+        leggings: hug(cloth.cut(cloth.points.map { p => f.legs(p) }), skin, { p => f.grip(p) })
+        inner: hug(legs.part(legs.faces.filter { face => f.legs(legs.points[face.at[0]]) > -0.02 }), skin, { p => f.grip(p) })
         top: top.cut(top.points.map { p => f.top(p) }).largest()
         cage: wrap(coarse, skin, arms, { p => f.hang(p) })
     }
+}
+
+/// Distance from the seams of the leggings, in metres. It is positive on the
+/// front panel, which runs from her inner leg to the outside of her thigh.
+pub fn Fit.seam(f: Fit, p: V3) -> f64 {
+    let upper = p.y > f.knee.y
+    let a = if upper { f.hip } else { f.knee }
+    let b = if upper { f.knee } else { f.ankle }
+    let t = std.f64.clamp((a.y - p.y) / (a.y - b.y), 0.0, 1.0)
+    let bone = a.lerp(b, t)
+    let wide = if upper { 0.085 - 0.025 * t } else { 0.060 - 0.018 * t }
+    // A flat cut through the leg gives two seams from one smooth distance.
+    0.865 * (p.z - bone.z) - 0.502 * (std.f64.abs(p.x) - bone.x) - 0.502 * wide
 }
 
 /// How freely the top hangs at a point: held at the straps, loose at the hem.

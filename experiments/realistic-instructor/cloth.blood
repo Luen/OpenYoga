@@ -8,23 +8,29 @@ namespace instructor
 
 const STEPS: u64 = 3
 const ROUNDS: u64 = 5
-/// How strongly the fabric resists small wrinkles, from 0 to 1.
-const STIFF: f64 = 0.18
 /// Frames over which the end of the clip eases back to its start.
 const JOIN: u64 = 30
-/// How far a garment looks around for its cage, in metres.
-const SPREAD: f64 = 0.010
 /// How thick the fabric looks at its edges, in metres.
 const THICK: f64 = 0.0024
+
+/// What a garment is made of. `stiff` is how strongly it resists small
+/// wrinkles, from 0 to 1. `spare` is how much wider it is cut than her body.
+/// `spread` is how far, in metres, the finished garment looks for its cage.
+@derive(Copy)
+pub struct Fabric { stiff: f64, spare: f64, spread: f64 }
+/// Light jersey that falls into soft folds.
+pub const JERSEY: Fabric = Fabric { stiff: 0.07, spare: 0.170, spread: 0.0075 }
+/// Thick, stretchy knit that stays smooth.
+pub const STRETCH: Fabric = Fabric { stiff: 0.18, spare: 0.110, spread: 0.010 }
 
 priv struct Tie { a: u64, b: u64, long: f64, firm: f64 }
 priv struct Pull { bone: u64, share: f64 }
 
 /// A garment ready to move. `slack` runs from 0 (held) to 1 (loose).
-pub struct Cloth { pub mesh: Mesh, slack: Vec<f64>, ties: Vec<Tie>, pulls: Vec<Vec<Pull>> }
+pub struct Cloth { pub mesh: Mesh, fabric: Fabric, slack: Vec<f64>, ties: Vec<Tie>, pulls: Vec<Vec<Pull>> }
 
 /// How a garment sits in every frame.
-pub struct Drape { pub mesh: Mesh, pub frames: Vec<Vec<V3>> }
+pub struct Drape { pub mesh: Mesh, spread: f64, pub frames: Vec<Vec<V3>> }
 
 /// Which bones carry each point, with shares that add up to 1.
 priv fn pulls(m: Mesh) -> Vec<Vec<Pull>> {
@@ -40,9 +46,9 @@ priv fn pulls(m: Mesh) -> Vec<Vec<Pull>> {
     out
 }
 
-pub fn Cloth.new(garment: Mesh, slack: V3 -> f64) -> Cloth {
+pub fn Cloth.new(garment: Mesh, fabric: Fabric, slack: V3 -> f64) -> Cloth {
     let mesh = garment.part(garment.faces.clone())
-    let c = Cloth { slack: mesh.points.map { p => slack(p) }, ties: [], pulls: pulls(mesh), mesh }
+    let c = Cloth { fabric, slack: mesh.points.map { p => slack(p) }, ties: [], pulls: pulls(mesh), mesh }
     // Tie neighbours together, and resist bending across each shared edge.
     let across: Map<u64, u64> = Map.new()
     for f in c.mesh.faces {
@@ -70,7 +76,7 @@ priv fn Cloth.tie(c: Cloth, a: u64, b: u64, firm: f64) -> Tie {
     let long = d.size()
     let flat = if long > 0.0 { std.f64.sqrt(d.x * d.x + d.z * d.z) / long } else { 0.0 }
     let loose = (c.slack[a] + c.slack[b]) * 0.5
-    Tie { a, b, long: long * (1.0 + loose * (0.010 + 0.110 * flat)), firm }
+    Tie { a, b, long: long * (1.0 + loose * (0.010 + c.fabric.spare * flat)), firm }
 }
 
 /// Where a tight garment would be, in one frame.
@@ -102,7 +108,7 @@ priv fn Cloth.relax(c: Cloth, mut now: Vec<V3>, from: Vec<V3>, to: Vec<V3>, t: f
         count[b] += 1.0
     }
     for i in 0..now.len() {
-        if count[i] > 0.0 { now[i] = goal[i].add(now[i].sub(goal[i]).lerp(sum[i].mul(1.0 / count[i]), STIFF)) }
+        if count[i] > 0.0 { now[i] = goal[i].add(now[i].sub(goal[i]).lerp(sum[i].mul(1.0 / count[i]), c.fabric.stiff)) }
     }
 }
 
@@ -173,7 +179,7 @@ pub fn Cloth.drape(c: Cloth, b: Body, poses: Vec<Pose>) -> Drape {
             frames.push(move mixed)
         } else { frames.push(now.clone()) }
     }
-    Drape { mesh: c.mesh.part(c.mesh.faces.clone()), frames: move frames }
+    Drape { mesh: c.mesh.part(c.mesh.faces.clone()), spread: c.fabric.spread, frames: move frames }
 }
 
 /// Dress her in `garment`, which follows the folds of this cage.
@@ -187,7 +193,7 @@ pub fn Drape.dress(d: Drape, garment: Mesh, b: Body, poses: Vec<Pose>) -> Drape
         let list: Vec<Pull> = []
         let total: f64 = 0.0
         for k in 0..d.mesh.points.len() {
-            let x = p.sub(d.mesh.points[k]).size() / SPREAD
+            let x = p.sub(d.mesh.points[k]).size() / d.spread
             if x > 3.5 { continue }
             let share = std.f64.exp(-0.5 * x * x)
             total += share
@@ -207,7 +213,7 @@ pub fn Drape.dress(d: Drape, garment: Mesh, b: Body, poses: Vec<Pose>) -> Drape
         }
         frames.push(move out)
     }
-    Drape { mesh: move mesh, frames: move frames }
+    Drape { mesh: move mesh, spread: d.spread, frames: move frames }
 }
 
 /// One step along a garment's open edge, with the cloth on its left.
@@ -244,9 +250,10 @@ priv fn to_hem(p: V3, edges: Vec<Hem>, points: Vec<V3>) -> f64 {
 /// Encode every frame of a garment, and give its edges some thickness.
 ///
 /// Little endian: point count, index count, frame count, and zero. Then the
-/// indices, then each point's distance from an edge in metres, then 6 floats
-/// (position and normal) per point for each frame.
-pub fn Drape.encode(d: Drape) -> std.bytes.Bytes {
+/// indices, then each point's distance from an edge in metres, then its distance
+/// from a seam (given by `seam`), then 6 floats (position and normal) per point
+/// for each frame.
+pub fn Drape.encode(d: Drape, seam: V3 -> f64) -> std.bytes.Bytes {
     let out = std.bytes.Bytes.new()
     let corners: Vec<u32> = []
     for f in d.mesh.faces { for k in 1..(f.corners - 1) { for c in [0u64, k, k + 1] { corners.push(f.at[c].to_u32()) } } }
@@ -268,6 +275,8 @@ pub fn Drape.encode(d: Drape) -> std.bytes.Bytes {
     for c in corners { out.push_u32_le(c) }
     for p in d.mesh.points { put(mut out, to_hem(p, edges, d.mesh.points)) }
     for _ in 0..(2 * rim.len()) { put(mut out, 0.0) }
+    for p in d.mesh.points { put(mut out, seam(p)) }
+    for p in rim { for _ in 0..2 { put(mut out, seam(d.mesh.points[p])) } }
     let shell = Mesh { bones: 0, faces: d.mesh.faces.clone() }
     for f in 0..d.frames.len() {
         shell.points = d.frames[f].clone()
@@ -312,6 +321,54 @@ pub fn hem_image() -> image.Image {
         }
     }
     image.Image { w: 32u32, h: 512u32, pixels: move pixels }
+}
+
+/// The leggings' stitching. Down is distance from the edge, as in `hem_image`.
+/// Across is distance from a seam, from 25 mm behind it to 25 mm in front.
+pub fn seam_image() -> image.Image {
+    let pixels: Vec<u8> = []
+    for y in 0..512 {
+        let mm = (y.to_f64() + 0.5) / 512.0 * 50.0
+        let line = (mm - 9.0) / 0.8
+        let hem = 1.0 - 0.26 * std.f64.exp(-line * line) - 0.10 * std.f64.exp(-mm / 0.8)
+        for x in 0..512 {
+            let off = (x.to_f64() + 0.5) / 512.0 * 50.0 - 25.0
+            // A flat seam: a groove with a row of stitches on each side.
+            let groove = off / 0.9
+            let stitch = (std.f64.abs(off) - 2.8) / 0.7
+            let panel = 0.90 + 0.07 * soft_step(-0.6, 0.6, off)
+            let shade = hem * panel * (1.0 - 0.36 * std.f64.exp(-groove * groove) - 0.12 * std.f64.exp(-stitch * stitch))
+            for _ in 0..3 { pixels.push(byte(shade)) }
+            pixels.push(255u8)
+        }
+    }
+    image.Image { w: 512u32, h: 512u32, pixels: move pixels }
+}
+
+/// How far `inner` comes through this garment, in metres. It looks at every
+/// fifth frame, and leaves out points within `rim` of this garment's edge.
+pub fn Drape.poke(d: Drape, inner: Drape, rim: f64) -> f64
+    requires d.frames.len() == inner.frames.len()
+{
+    let edges = hems(d.mesh)
+    let far = d.mesh.points.map { p => to_hem(p, edges, d.mesh.points) }
+    let most: f64 = 0.0
+    let shell = Mesh { bones: 0, faces: d.mesh.faces.clone() }
+    for f in 0..d.frames.len() {
+        if f % 5 != 0 { continue }
+        shell.points = d.frames[f].clone()
+        let normals = shell.normals()
+        for p in inner.frames[f] {
+            let best: u64 = 0
+            let gap: f64 = 1.0
+            for k in 0..shell.points.len() {
+                let away = shell.points[k].sub(p).size()
+                if away < gap { gap = away; best = k }
+            }
+            if gap < 0.02 && far[best] > rim { most = std.f64.max(most, p.sub(shell.points[best]).dot(normals[best])) }
+        }
+    }
+    most
 }
 
 /// The furthest any point moves between the last frame and the first.

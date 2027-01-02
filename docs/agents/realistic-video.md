@@ -149,7 +149,50 @@ These changed the picture more than any detail on the person:
   and made brown hair look blonde. Ordinary shading with a low `base_ior` looked
   better.
 
-Still to improve: closer views of the hair. A yoga teacher has not reviewed the
+### Making close-ups hold up
+
+- **Draw the hairline in the right place first.** Ours sat too far back at the
+  temples, with no sideburns, and looked wrong however good the strands were. Add
+  short, fine hairs along the edge, and keep hair off the ears.
+- **Light hair as one surface.** Leaning each strand's normal towards the shape of
+  the head removed most of the sparkle. Give each strand its own shade.
+- **Show the hairstyle from the front.** With a low bun, she seemed to have a buzz
+  cut when facing the camera. A high bun fixed it.
+- **Use a little focus blur.** An f/2.8 lens softens the wall slightly and makes the
+  picture look filmed.
+- **Give skin relief, not just colour.** `skin.blood` bakes pores, creases, and lip
+  lines into a normal map, and how shiny each area is into a second map. The
+  slopes are worked out on her body, so no seams show.
+- **Press the lips together.** A gap of under a millimetre shows as a black slit.
+- **Shade the top of the eyeball** and keep irises dull. Bright, orange eyes look
+  fake.
+- **Round the hairline and sweep the hair.** A flat hairline with every strand
+  running straight back looks like a cap. Ours peaks in the middle, falls from a
+  soft parting, and fades out over about 2 cm.
+- **Let skin shine a little.** At a roughness of 0.60 her face looked powdered.
+  About 0.52, and 0.37 on the nose, looks alive. Keep freckles small and faint:
+  a few large ones look like spots.
+- **Thin out hair where it ends.** Brows need a soft start and tail, and lashes
+  must stop short of the corners of the eye, or they clump into dark dots.
+- **Give plain surfaces some life.** Faint variation in the wall's plaster, a
+  speckled mat with printed lines, and folds in her eyelids all help.
+- **Make leggings grip at the ankle** and keep them dull. Ours flared like trousers
+  and shone like satin.
+- **Sew the clothes.** Plain leggings looked painted on. Seams make them look
+  made. Store each point's distance from the seam and paint from that, so lines
+  stay sharp on a coarse mesh. The distance must change smoothly: taking the
+  nearest of two seams breaks the line. One flat cut through the leg gives both.
+- **Shape the top.** A straight hem and straight sides look like a box. Ours dips
+  in front, curves up over the hips, and comes in at the waist. Run the coarse
+  cage past the hem, or the edge turns ragged. The build stops if the leggings
+  come through the top.
+- **Match fabric to garment.** The top needs to fold easily. The leggings went
+  lumpy with the same settings.
+- **Put samples where the noise is.** Hair, eyes, and skin edges need about 64
+  samples per pixel, but walls do not. With `adaptive_error: 0.02`, a still took 42
+  seconds instead of 73 and looked nearly the same.
+
+Still to improve: the face close up. A yoga teacher has not reviewed the
 movement. Questions for them are in [the review sheet](../reviews/warrior-2.md).
 
 MakeHuman data with Bloodshot is the leading option, but no production tool has been
