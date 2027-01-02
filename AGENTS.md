@@ -7,9 +7,9 @@ product vision and roadmap.
 
 ## Current state
 
-This repository contains documentation and one
-[3D instructor experiment](experiments/realistic-instructor/README.md). It has
-its own tests. There is no app, app build, or CI yet. Check that a path or command exists before relying on it, and never
+This repository contains documentation and two 3D instructor experiments: one in
+[Blood](experiments/realistic-instructor/README.md), with its own tests, and one in
+[Blender](experiments/blender-instructor/README.md). There is no app, app build, or CI yet. Check that a path or command exists before relying on it, and never
 describe planned work as finished.
 
 ## Find the right guide

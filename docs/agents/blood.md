@@ -16,6 +16,8 @@ tools, asset scripts, tests, and experiments in Blood.
   language.
 - **Exceptions:** thin platform code that Blood cannot handle, listed below, and
   configuration formats that a tool requires.
+- **Blender experiment:** Blender can only be scripted in Python, so
+  `experiments/blender-instructor` uses it. This does not extend to other code.
 - Calling an installed program, such as `curl` or `ffmpeg`, from Blood is fine.
 
 ## Before you write code

@@ -28,13 +28,13 @@ the research. They are not decisions until the maintainer agrees.
 
 ### 3D tools
 
-Only Bloodshot was tested. The others were compared from their documentation,
+Bloodshot and Blender were tested. The others were compared from their documentation,
 source code, and issue trackers.
 
 | Tool | Finding |
 |---|---|
 | **[Bloodshot](https://github.com/anomalyco/bloodshot)** (leading) | Film tool written in Blood. Good skin, light, and cloth rendering. Cannot yet import animated characters, but our workaround succeeds |
-| **[Blender](https://www.blender.org/)** (fallback) | Most complete choice for people, clothing, hair, and motion capture |
+| **[Blender](https://www.blender.org/)** (fallback) | Most complete choice for people, clothing, hair, and motion capture. [Our test](agents/realistic-video.md#test-3-the-same-scene-in-blender) looked better than Bloodshot close up, but needs Python |
 | **[Sculta](https://github.com/wrong-nebula/sculta)** | Modelling for AI agents. Suited to solid objects such as props, not people. [Forma](https://github.com/Maathony/forma-rust-blender-) is its old name, and [RayCodes_Forma](https://github.com/47thtechcorner/RayCodes_Forma) is a tutorial |
 | **[BoneDry](https://github.com/wrong-nebula/bonedry) and [Jolteon](https://github.com/wrong-nebula/jolteon)** | Rigging and rendering tools from Sculta's author. Very new, and include no realistic person |
 | **[blender-blood](https://github.com/codejunkie99/blender-blood)** | Very early, with no licence detected |

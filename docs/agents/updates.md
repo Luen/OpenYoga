@@ -18,6 +18,7 @@ upgrade when a new one is available.
 | [Bloodshot](https://github.com/anomalyco/bloodshot/releases) | v0.1.2 | `bloodshot update --check` |
 | Bloodshot agent skill | v0.1.2 | Compare with `skills/bloodshot` at the matching tag |
 | [MakeHuman / MPFB](https://github.com/makehumancommunity/mpfb2/releases) | v2.0.18, data files only | GitHub releases |
+| [Blender](https://www.blender.org/download/) | 5.3.1, experiment only | `brew outdated --cask blender` |
 | Other packages and platform tools | Not in use | Their release pages |
 
 Bloodshot builds films with its own pinned Blood version, which can be older
