@@ -169,6 +169,11 @@ These changed the picture more than any detail on the person:
 - **Round the hairline and sweep the hair.** A flat hairline with every strand
   running straight back looks like a cap. Ours peaks in the middle, falls from a
   soft parting, and fades out over about 2 cm.
+- **Let skin shine a little.** At a roughness of 0.60 her face looked powdered.
+  About 0.52, and 0.37 on the nose, looks alive. Keep freckles small and faint:
+  a few large ones look like spots.
+- **Thin out hair where it ends.** Brows need a soft start and tail, and lashes
+  must stop short of the corners of the eye, or they clump into dark dots.
 - **Give plain surfaces some life.** Faint variation in the wall's plaster, a
   speckled mat with printed lines, and folds in her eyelids all help.
 - **Make leggings grip at the ankle** and keep them dull. Ours flared like trousers

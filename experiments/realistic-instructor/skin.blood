@@ -199,19 +199,19 @@ priv fn Paint.colour(k: Paint, p: V3, zone: Zone, near_nail: Option<u64>) -> V3 
 
     // Fine grain, then pores on the face.
     let grain = 1.0 + 0.020 * k.wave(p, 0.0011, 71.0) + 0.014 * k.wave(p, 0.0005, 83.0)
-    if zone.pore > 0.05 { grain -= 0.13 * std.f64.min(zone.pore, 1.0) * (1.0 - soft_step(0.10, 0.34, k.dots(p, 0.0013, 5.0))) }
+    if zone.pore > 0.05 { grain -= 0.17 * std.f64.min(zone.pore, 1.0) * (1.0 - soft_step(0.10, 0.34, k.dots(p, 0.0013, 5.0))) }
     c = c.mul(grain)
 
     // Freckles come in patches and vary in size.
     if zone.freckle > 0.05 {
         let patch = std.f64.max(0.0, k.wave(p, 0.011, 101.0) + 0.25)
-        let radius = 0.24 * std.f64.min(zone.freckle, 1.0) * patch
-        let mark = 1.0 - soft_step(radius * 0.45, radius + 0.02, k.dots(p, 0.0046, 13.0))
-        c = v3(c.x * (1.0 - 0.13 * mark), c.y * (1.0 - 0.21 * mark), c.z * (1.0 - 0.27 * mark))
+        let radius = 0.34 * std.f64.min(zone.freckle, 1.0) * patch
+        let mark = 1.0 - soft_step(radius * 0.45, radius + 0.02, k.dots(p, 0.0031, 13.0))
+        c = v3(c.x * (1.0 - 0.11 * mark), c.y * (1.0 - 0.19 * mark), c.z * (1.0 - 0.25 * mark))
     }
     for (at, size) in k.moles {
         let far = p.sub(at).size() / size
-        if far < 1.3 { c = c.lerp(v3(0.36, 0.22, 0.16), 0.85 * (1.0 - soft_step(0.55, 1.2, far + 0.12 * k.wave(p, 0.0007, 7.0)))) }
+        if far < 1.7 { c = c.lerp(v3(0.44, 0.28, 0.21), 0.72 * (1.0 - soft_step(0.35, 1.3, far + 0.28 * k.wave(p, 0.0009, 7.0)))) }
     }
 
     if on_face {
@@ -249,7 +249,7 @@ pub fn Paint.height(k: Paint, p: V3, zone: Zone, lip: f64) -> f64 {
     let groove = 1.0 - soft_step(0.0, 0.30, (crease.f2.value - crease.f1.value).to_f64())
     let h = 0.000045 * k.wave(p, 0.0038, 61.0) + 0.000017 * k.wave(p, 0.0012, 67.0) - 0.000030 * groove
     if zone.pore > 0.05 {
-        h -= 0.000080 * std.f64.min(zone.pore, 1.0) * (1.0 - soft_step(0.08, 0.38, k.dots(p, 0.0013, 5.0)))
+        h -= 0.000110 * std.f64.min(zone.pore, 1.0) * (1.0 - soft_step(0.08, 0.38, k.dots(p, 0.0013, 5.0)))
     }
     if lip > 0.0 {
         let line = k.noise.simplex3((p.x / 0.0009).to_f32(), (p.y / 0.0070).to_f32(), 2.0).value.to_f64()
@@ -260,8 +260,8 @@ pub fn Paint.height(k: Paint, p: V3, zone: Zone, lip: f64) -> f64 {
 
 /// How rough the surface is, from 0 to 1. Lips, nose, and forehead catch more light.
 priv fn Paint.rough(k: Paint, p: V3, zone: Zone, lip: f64) -> f64 {
-    let dry = 0.60 - 0.13 * std.f64.min(zone.pore, 1.0) + 0.05 * k.wave(p, 0.009, 19.0) + 0.04 * k.wave(p, 0.0021, 29.0)
-    dry + (0.40 - dry) * lip
+    let dry = 0.52 - 0.15 * std.f64.min(zone.pore, 1.0) + 0.06 * k.wave(p, 0.009, 19.0) + 0.05 * k.wave(p, 0.0021, 29.0)
+    dry + (0.34 - dry) * lip
 }
 
 /// A slightly larger outline, for the shaded fold around a nail.
