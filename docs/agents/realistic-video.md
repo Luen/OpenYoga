@@ -149,6 +149,23 @@ These changed the picture more than any detail on the person:
   and made brown hair look blonde. Ordinary shading with a low `base_ior` looked
   better.
 
+## Compare with real people
+
+Judge each version against real footage, not against the version before it. Look
+and learn, but never copy, trace, or import footage, photos, or anyone's likeness
+without a licence and the person's permission. Real yoga videos show:
+
+- **A full range of light.** Blacks are deep and whites are white. Ours never went
+  above 210 out of 255 and looked hazy. Measure it with FFmpeg's `signalstats`.
+- **Neutral light and plain colours.** A warm tint over everything looks like an
+  advert. Dark leggings and a muted top look more ordinary than bright ones.
+- **Anatomy that changes.** Shoulder blades, collarbones, elbows, and tendons show
+  and shift. Ours are still smooth tubes.
+- **Weight.** Hands, thighs, and feet flatten where they press. Ours barely do.
+- **Uneven movement.** People move, stop, and adjust. Ours glides evenly. A yoga
+  teacher must review the movement before it changes.
+- **Uneven faces.** Real faces are relaxed and not symmetrical.
+
 ### Making close-ups hold up
 
 - **Draw the hairline in the right place first.** Ours sat too far back at the
